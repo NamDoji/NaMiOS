@@ -1,0 +1,34 @@
+{
+  "_comment": "NaMi — Cam ket mien phi & rieng tu: trinh duyet mac dinh (Firefox ESR) TAT thu thap du lieu/telemetry, BO quang cao tai tro, BAT chong theo doi. File chinh sach quan tri chuan Debian (/etc/firefox-esr/policies/policies.json). AN TOAN: chi dat mac dinh thien-rieng-tu, KHONG chan dang nhap/dong bo (user van tu bat Firefox Account neu muon). verified_on_host: NO — xac nhan Firefox ESR trixie doc dung duong dan nay khi boot that.",
+  "policies": {
+    "DisableTelemetry": true,
+    "DisableFirefoxStudies": true,
+    "DisablePocket": true,
+    "DontCheckDefaultBrowser": true,
+    "EnableTrackingProtection": {
+      "Value": true,
+      "Locked": false,
+      "Cryptomining": true,
+      "Fingerprinting": true
+    },
+    "FirefoxHome": {
+      "Pocket": false,
+      "SponsoredPocket": false,
+      "SponsoredTopSites": false,
+      "Locked": false
+    },
+    "UserMessaging": {
+      "ExtensionRecommendations": false,
+      "FeatureRecommendations": false,
+      "SkipOnboarding": true,
+      "Locked": false
+    },
+    "Preferences": {
+      "datareporting.healthreport.uploadEnabled": { "Value": false, "Status": "locked" },
+      "datareporting.policy.dataSubmissionEnabled": { "Value": false, "Status": "locked" },
+      "toolkit.telemetry.enabled": { "Value": false, "Status": "locked" },
+      "browser.newtabpage.activity-stream.showSponsored": { "Value": false, "Status": "locked" },
+      "browser.newtabpage.activity-stream.showSponsoredTopSites": { "Value": false, "Status": "locked" }
+    }
+  }
+}
