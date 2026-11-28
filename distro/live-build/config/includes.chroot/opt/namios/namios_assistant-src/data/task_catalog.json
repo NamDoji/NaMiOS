@@ -982,6 +982,80 @@
         ],
         "kind": "settings"
       }
+    },
+    {
+      "id": "phone",
+      "title_vi": "Kết nối điện thoại (KDE Connect)",
+      "keywords": [
+        "kết nối điện thoại",
+        "ket noi dien thoai",
+        "điện thoại",
+        "dien thoai",
+        "kdeconnect",
+        "kde connect",
+        "đồng bộ điện thoại",
+        "dong bo dien thoai",
+        "gửi file sang điện thoại",
+        "gui file sang dien thoai",
+        "chuyển file sang điện thoại",
+        "chuyen file sang dien thoai",
+        "kết nối phone",
+        "ket noi phone",
+        "liên kết điện thoại",
+        "lien ket dien thoai"
+      ],
+      "steps_vi": [
+        "Mở ứng dụng Kết nối điện thoại (KDE Connect).",
+        "Trên điện thoại, cài 'KDE Connect' (Android/iOS) và dùng chung mạng Wi-Fi với máy.",
+        "Chọn điện thoại trong danh sách, bấm 'Ghép đôi' rồi xác nhận trên điện thoại."
+      ],
+      "action": {
+        "label_vi": "Mở Kết nối điện thoại (KDE Connect)",
+        "exec": [
+          "kdeconnect-app"
+        ],
+        "kind": "app"
+      }
+    },
+    {
+      "id": "diskcleanup",
+      "title_vi": "Dọn dẹp máy / Giải phóng dung lượng",
+      "keywords": [
+        "dọn dẹp",
+        "don dep",
+        "dọn dẹp máy",
+        "don dep may",
+        "giải phóng dung lượng",
+        "giai phong dung luong",
+        "dọn rác",
+        "don rac",
+        "dọn ổ đĩa",
+        "don o dia",
+        "giải phóng bộ nhớ",
+        "giai phong bo nho",
+        "xoá file tạm",
+        "xoa file tam",
+        "đầy ổ đĩa",
+        "day o dia",
+        "hết dung lượng",
+        "het dung luong",
+        "làm sạch máy",
+        "lam sach may",
+        "dọn dẹp dung lượng",
+        "don dep dung luong"
+      ],
+      "steps_vi": [
+        "Mở công cụ Dọn dẹp của NaMi.",
+        "Chọn mục cần dọn (bộ nhớ đệm, thùng rác, tệp tạm…).",
+        "Bấm 'Dọn dẹp' để giải phóng dung lượng ổ đĩa."
+      ],
+      "action": {
+        "label_vi": "Mở công cụ Dọn dẹp",
+        "exec": [
+          "/usr/bin/namios-dondep"
+        ],
+        "kind": "script"
+      }
     }
   ]
 }
