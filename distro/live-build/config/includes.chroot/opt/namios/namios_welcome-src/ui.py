@@ -24,6 +24,13 @@ lúc dựng wizard qua ``namios_i18n.resolve_lang()`` (biến môi trường
 ``NAMIOS_LANG`` > VI mặc định), không có cờ CLI riêng ở đây (wizard chạy từ
 desktop session, không phải subprocess ``namios``).
 
+BỔ SUNG (28/11/2026): chèn thêm MỘT trang chỉ-đọc "5 Cam kết NaMi"
+(``_CommitmentsPage``) ngay sau trang Chào mừng — hiển thị 5 cam kết thương
+hiệu (nguồn chuẩn: ``docs/branding/CAM-KET-NAMI.md``, nhóm key
+``welcome.ui.commit.*``) + ghi chú "Trung thực (alpha)". Trang này KHÔNG có
+lựa chọn/hành động, KHÔNG đụng ``_on_accepted``; wizard thành 5 trang hiển thị
+nhưng luồng ghi cấu hình giữ nguyên. verified_on_host: NO.
+
 ``verified_on_boot: NO`` — bố cục/hành vi dưới đây chưa được xác nhận bằng
 mắt trên một desktop KDE thật (container này không có display); chỉ xác
 nhận được khi boot ISO thật (xem ADR 0011).
@@ -49,6 +56,7 @@ from PySide6.QtWidgets import (  # type: ignore[import-not-found]
     QLabel,
     QLineEdit,
     QPushButton,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
     QWizard,
@@ -105,6 +113,58 @@ class _WelcomePage(QWizardPage):
         body = QLabel(t("welcome.ui.welcome.body", lang=lang))
         body.setWordWrap(True)
         layout.addWidget(body)
+        self.setLayout(layout)
+
+
+class _CommitmentsPage(QWizardPage):
+    """Trang chỉ-ĐỌC "5 Cam kết NaMi" (bổ sung 28/11/2026). Gắn 5 cam kết
+    thương hiệu (nguồn nội dung chuẩn: ``docs/branding/CAM-KET-NAMI.md``) vào
+    onboarding để HIỂN THỊ cho người dùng, kèm ghi chú "Trung thực (alpha)".
+
+    Trang chỉ hiển thị văn bản song ngữ qua ``namios_i18n.t`` (nhóm key
+    ``welcome.ui.commit.*``, VI/EN đã seed) — KHÔNG có ô nhập/lựa chọn/hành
+    động nào, nên ``WelcomeWizard._on_accepted`` KHÔNG đọc gì từ trang này và
+    logic ghi cấu hình giữ nguyên. Danh sách cam kết được bọc trong
+    ``QScrollArea`` để không tràn trên màn hình nhỏ của máy đời cũ.
+
+    verified_on_host: NO — bố cục chưa được xác nhận bằng mắt trên desktop
+    KDE thật (container build không có display).
+    """
+
+    #: 5 cam kết theo ĐÚNG thứ tự trong docs/branding/CAM-KET-NAMI.md.
+    _ITEM_KEYS: tuple[tuple[str, str], ...] = (
+        ("welcome.ui.commit.item1_title", "welcome.ui.commit.item1_body"),
+        ("welcome.ui.commit.item2_title", "welcome.ui.commit.item2_body"),
+        ("welcome.ui.commit.item3_title", "welcome.ui.commit.item3_body"),
+        ("welcome.ui.commit.item4_title", "welcome.ui.commit.item4_body"),
+        ("welcome.ui.commit.item5_title", "welcome.ui.commit.item5_body"),
+    )
+
+    def __init__(self, lang: Lang) -> None:
+        super().__init__()
+        self.setTitle(t("welcome.ui.commit.title", lang=lang))
+
+        content = QWidget()
+        content_layout = QVBoxLayout()
+        content_layout.addWidget(_hint_label(t("welcome.ui.commit.intro", lang=lang)))
+        for title_key, body_key in self._ITEM_KEYS:
+            content_layout.addWidget(_section_label(t(title_key, lang=lang)))
+            content_layout.addWidget(_hint_label(t(body_key, lang=lang)))
+        content_layout.addWidget(
+            _section_label(t("welcome.ui.commit.honest_title", lang=lang))
+        )
+        content_layout.addWidget(
+            _hint_label(t("welcome.ui.commit.honest_body", lang=lang))
+        )
+        content_layout.addStretch(1)
+        content.setLayout(content_layout)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(content)
+
+        layout = QVBoxLayout()
+        layout.addWidget(scroll)
         self.setLayout(layout)
 
 
@@ -273,12 +333,16 @@ class WelcomeWizard(QWizard):
         self._dest_home = dest_home
 
         self._welcome_page = _WelcomePage(resolved_lang)
+        # Trang "5 Cam kết NaMi" — bổ sung, chỉ hiển thị, đặt ngay sau Chào
+        # mừng (verified_on_host: NO — xem NOTE đầu module + _CommitmentsPage).
+        self._commitments_page = _CommitmentsPage(resolved_lang)
         self._basic_setup_page = _BasicSetupPage(resolved_lang)
         self._migrate_page = _MigratePage(resolved_lang)
         self._done_page = _DonePage(resolved_lang)
 
         for page in (
             self._welcome_page,
+            self._commitments_page,
             self._basic_setup_page,
             self._migrate_page,
             self._done_page,
