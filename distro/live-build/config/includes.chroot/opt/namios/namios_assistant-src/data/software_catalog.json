@@ -300,6 +300,39 @@
       "alt_vi": ""
     },
     {
+      "id": "onedrive",
+      "name": "OneDrive",
+      "aliases": ["onedrive", "one drive", "microsoft onedrive"],
+      "category": "Lưu đám mây",
+      "method": "none",
+      "source": "",
+      "verify_domain": "",
+      "note_vi": "Microsoft KHÔNG có ứng dụng OneDrive chính chủ cho Linux. Dùng OneDrive bản web (onedrive.live.com) để tải lên/tải xuống, hoặc dùng Nextcloud (đám mây tự chủ) thay thế.",
+      "alt_vi": "Nextcloud (tự chủ) / dùng OneDrive bản web onedrive.live.com / rclone (nâng cao)"
+    },
+    {
+      "id": "nextcloud",
+      "name": "Nextcloud (đồng bộ)",
+      "aliases": ["nextcloud", "nextcloud client", "nextcloud desktop"],
+      "category": "Lưu đám mây",
+      "method": "flatpak",
+      "source": "com.nextcloud.desktopclient.nextcloud",
+      "verify_domain": "flathub.org",
+      "note_vi": "Nextcloud (đám mây tự chủ, thay cho OneDrive/Google Drive) — ứng dụng đồng bộ chính chủ qua Flathub. Cần một máy chủ Nextcloud (tự dựng hoặc nhà cung cấp) để đăng nhập.",
+      "alt_vi": ""
+    },
+    {
+      "id": "google-drive",
+      "name": "Google Drive",
+      "aliases": ["google drive", "gdrive", "drive"],
+      "category": "Lưu đám mây",
+      "method": "web",
+      "source": "https://drive.google.com",
+      "verify_domain": "google.com",
+      "note_vi": "Google KHÔNG có ứng dụng Drive chính chủ cho Linux — dùng bản web chính thức (drive.google.com).",
+      "alt_vi": "rclone / Nextcloud / Insync (bên thứ 3, trả phí)"
+    },
+    {
       "id": "vscode",
       "name": "Visual Studio Code",
       "aliases": ["vscode", "vs code", "visual studio code"],
