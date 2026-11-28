@@ -346,3 +346,50 @@ activate task manager entry 7=Meta+7,Meta+7,Activate Task Manager Entry 7
 activate task manager entry 8=Meta+8,Meta+8,Activate Task Manager Entry 8
 activate task manager entry 9=Meta+9,Meta+9,Activate Task Manager Entry 9
 _k_friendly_name=Plasma
+
+# NaMiOS — wave "Windows parity vòng 2" (28/11/2026, xem docs/design/
+# WINDOWS-PARITY-ROUND2.md mục 2): Meta+. (kiểu Windows Win+. mở bảng emoji)
+# mở Trình chọn hình biểu cảm (Emoji Selector) của Plasma. Dùng ĐÚNG cơ chế
+# "_launch" theo desktop-file-id đã dùng cho Dolphin/Spectacle/KRunner/Máy
+# chiếu/System Settings ở trên trong CHÍNH file này (KGlobalAccel đọc
+# X-KDE-Shortcuts trong file .desktop qua KService khi bấm phím).
+#
+# MỨC TIN CẬY CAO (ngang các khối "_launch" đã chốt): Meta+. KHÔNG phải do
+# NaMiOS tự chọn — nó là MẶC ĐỊNH UPSTREAM do chính KDE khai trong file
+# .desktop của app. Đối chiếu trực tiếp plasma-desktop nhánh Plasma/6.3
+# (phiên bản theo Debian 13 trixie), emojier/app/org.kde.plasma.emojier.desktop:
+#     Exec=plasma-emojier
+#     X-KDE-Shortcuts=Meta+.,Meta+Ctrl+Alt+Shift+Space
+# → tên group (desktop-file-id) LÀ "org.kde.plasma.emojier.desktop" (đọc trực
+# tiếp tên file trong cây nguồn, không suy đoán), và Meta+. là phím mặc định
+# thứ nhất. Khối dưới đây chỉ CHỐT TƯỜNG MINH hai phím mặc định đó vào
+# kglobalshortcutsrc (định dạng nhiều-tổ-hợp TAB-separated như KRunner/Overview
+# ở trên) — KHÔNG đổi hành vi upstream, chỉ pin để chắc + để "Khôi phục mặc
+# định" trả đúng về Meta+. (và tổ hợp dự phòng Meta+Ctrl+Alt+Shift+Space).
+#
+# CẢNH BÁO TRUNG THỰC (chưa giải quyết trong phạm vi file được sửa): bản thân
+# Meta+. ĐÃ hoạt động sẵn nhờ X-KDE-Shortcuts upstream nếu binary
+# `plasma-emojier` + file .desktop của nó được CÀI. NaMiOS kéo Plasma qua
+# `task-kde-desktop` (package-lists/0100) — CHƯA xác nhận gói nào trong trixie
+# chứa `plasma-emojier` (thường là plasma-workspace). Nếu binary không có:
+# Meta+. chỉ im lặng không làm gì (cơ chế "_launch" tìm KService theo id, không
+# thấy thì bỏ qua, KHÔNG crash — fail-safe như khối plasma-systemmonitor ở
+# trên). Người test máy thật nên chạy `which plasma-emojier`; nếu thiếu, báo
+# người giữ quyền sửa package-lists/* (NGOÀI phạm vi file này).
+#
+# verified_on_host: NO — PHẢI bấm thử Meta+. trên desktop KDE Plasma 6 thật
+# (một ô văn bản đang focus) để hiện bảng emoji, đối chiếu:
+#   kreadconfig6 --file kglobalshortcutsrc --group org.kde.plasma.emojier.desktop --key _launch
+# ROLLBACK: xoá nguyên khối [org.kde.plasma.emojier.desktop] dưới đây — KHÔNG
+# mất Meta+. mặc định (do upstream X-KDE-Shortcuts tự đăng ký), chỉ mất phần
+# "chốt tường minh" của NaMiOS.
+#
+# >>> Win+V (lịch sử clipboard) CỐ Ý KHÔNG gán ở đây — xem lý do trong
+# WINDOWS-PARITY-ROUND2.md: action id `show-on-mouse-pos` + mặc định Meta+V đã
+# xác minh từ nguồn klipper.cpp (Meta+V CHẠY SẴN out-of-the-box), NHƯNG TÊN
+# GROUP (klipper vs plasmashell) KHÔNG xác định được chắc chắn từ mã nguồn
+# (KActionCollection không đặt componentName tường minh) → KHÔNG gán mù để
+# tránh nút chết, chờ xác minh group trên host rồi mới pin. <<<
+[org.kde.plasma.emojier.desktop]
+_launch=Meta+.	Meta+Ctrl+Alt+Shift+Space,Meta+.	Meta+Ctrl+Alt+Shift+Space,Bảng biểu tượng cảm xúc (Emoji)
+_k_friendly_name=Emoji Selector

@@ -165,3 +165,50 @@ overviewEnabled=true
 # tường minh + giới hạn 1 góc" của NaMiOS.
 [Effect-overview]
 BorderActivate=7
+
+# NaMiOS — wave "Windows parity vòng 2" (28/11/2026, xem docs/design/
+# WINDOWS-PARITY-ROUND2.md mục 8): bật sẵn "Ánh sáng ban đêm" (giảm ánh sáng
+# xanh buổi tối) — tương đương "Night light" của Windows 11. Đây là tính năng
+# Night Color của KWin (ấm màn hình về chiều, bảo vệ mắt), KHÁC với việc đổi
+# theme sáng/tối.
+#
+# Vì sao Mode=Times (lịch giờ cố định) chứ không phải Location (theo vĩ độ):
+# chế độ Times KHÔNG cần định vị GPS/mạng/múi giờ mặt trời — chạy ổn định cả
+# khi offline và trong máy ảo (QEMU), khớp nhu cầu văn phòng muốn một lịch cố
+# định. 18:00 bật ấm, 06:00 trả lại bình thường; NhiệtĐộĐêm 4500K (dịu, không
+# quá vàng — cũng là mặc định upstream).
+#
+# GIÁ TRỊ GIỜ dùng ĐÚNG 4 CHỮ SỐ "hhmm" (06:00 = 0600, 18:00 = 1800). ĐÃ đối
+# chiếu trực tiếp mã nguồn KWin nhánh Plasma/6.3 (phiên bản đi theo Debian 13
+# trixie), src/plugins/nightlight/nightlightmanager.cpp hàm readConfig():
+#     QTime morning = QTime::fromString(settings->morningBeginFixed(), "hhmm");
+#     QTime evening = QTime::fromString(settings->eveningBeginFixed(), "hhmm");
+# — bộ phân tích dùng định dạng "hhmm" (4 chữ số); default trong
+# nightlightsettings.kcfg cũng là <default>0600</default>/<default>1800</default>.
+# KHÔNG dùng 6 chữ số (060000/180000): QTime::fromString(..., "hhmm") sẽ KHÔNG
+# khớp chuỗi 6 ký tự → QTime không hợp lệ → sai lịch (fail-safe: mã có nhánh
+# dự phòng về 6:00/18:00 nếu khoảng chuyển không vừa, nhưng không nên dựa vào
+# hành vi của QTime rỗng — vì vậy ghi đúng 4 chữ số).
+#
+# TÊN GROUP vẫn là [NightColor] ở Plasma 6.3 (chưa đổi): đối chiếu
+# nightlightsettings.kcfg <group name="NightColor"> <!-- TODO Plasma 7: Rename
+# to 'NightLight' -->. KCM GUI đã đổi tên thành kcm_nightlight nhưng khoá cấu
+# hình trong kwinrc GIỮ "NightColor". Mode=Times là tên choice trong kcfg
+# (<choice name="Times"/>) nên KConfig ghi/đọc đúng chuỗi "Times".
+#
+# MERGE-SAFE: kwinrc trước wave này KHÔNG có group [NightColor] nào → thêm MỚI
+# ở cuối file, KHÔNG đụng group khác, KHÔNG ghi đè. ROLLBACK: xoá nguyên
+# section [NightColor] dưới đây → KWin về mặc định (Active=false, tắt hẳn).
+#
+# verified_on_host: NO — PHẢI bật trên Plasma 6 thật: màn hình ấm dần sau
+# 18:00, trả lại bình thường sau 06:00; đối chiếu
+#   kreadconfig6 --file kwinrc --group NightColor --key Active   (true)
+#   kreadconfig6 --file kwinrc --group NightColor --key Mode     (Times)
+# Lưu ý: hiệu ứng ấm màu cần card đồ hoạ hỗ trợ gamma — dưới QEMU/TCG (không
+# GPU) có thể không thấy đổi màu dù cấu hình đúng; cần máy thật để nghiệm thu.
+[NightColor]
+Active=true
+Mode=Times
+NightTemperature=4500
+MorningBeginFixed=0600
+EveningBeginFixed=1800

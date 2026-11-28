@@ -1,0 +1,44 @@
+# NaMiOS — wave "Windows parity vòng 2" (28/11/2026, xem docs/design/
+# WINDOWS-PARITY-ROUND2.md mục 5): mục chuột-phải "Mở Terminal tại đây" trong
+# Dolphin — tương đương "Open PowerShell here / Open in Terminal" của Windows.
+#
+# Konsole ĐÃ có trong package-lists (0100-desktop-kde.list.chroot, dòng
+# "konsole") và Dolphin vốn có sẵn F4 "Open Terminal"; file này BỔ SUNG mục
+# phải-chuột nhãn tiếng Việt khi phải-chuột vào MỘT thư mục (mở terminal ngay
+# tại thư mục đó). Đây KHÔNG trùng với file Konsole ship sẵn: Konsole chỉ ship
+# konsolerun.desktop cho MimeType=application/x-executable ("Run In Konsole"),
+# KHÔNG có mục cho inode/directory.
+#
+# Định dạng + thư mục cài đối chiếu TRỰC TIẾP mã nguồn KDE/konsole (nhánh
+# master) desktop/CMakeLists.txt:
+#     install(FILES konsolerun.desktop
+#             DESTINATION ${KDE_INSTALL_DATADIR}/kio/servicemenus)
+# → đường dẫn chuẩn KF6 cho service-menu là /usr/share/kio/servicemenus/ (đổi
+# từ kservices5/ServiceMenus của KF5). Cấu trúc khoá (Type=Service,
+# X-KDE-ServiceTypes=KonqPopupMenu/Plugin, Actions, X-KDE-AuthorizeAction=
+# shell_access, [Desktop Action ...], TryExec/Exec/Icon/Name) sao theo đúng
+# desktop/konsolerun.desktop thật của Konsole.
+#
+# Exec dùng `konsole --workdir %f`: `--workdir <thư-mục>` là tuỳ chọn CLI thật
+# của Konsole (đặt thư mục làm việc ban đầu); %f = đường dẫn cục bộ của mục
+# được chọn (thư mục được phải-chuột).
+#
+# verified_on_host: NO — PHẢI phải-chuột một thư mục trong Dolphin trên Plasma
+# 6 thật, thấy mục "Mở Terminal tại đây", bấm → Konsole mở đúng tại thư mục đó.
+# Fail-safe: nếu thiếu konsole, TryExec=konsole ẩn mục này (không lỗi).
+# ROLLBACK: xoá file này.
+
+[Desktop Entry]
+Type=Service
+X-KDE-ServiceTypes=KonqPopupMenu/Plugin
+MimeType=inode/directory;
+Actions=openTerminalHere;
+X-KDE-AuthorizeAction=shell_access
+X-KDE-Priority=TopLevel
+
+[Desktop Action openTerminalHere]
+TryExec=konsole
+Exec=konsole --workdir %f
+Icon=utilities-terminal
+Name=Open Terminal Here
+Name[vi]=Mở Terminal tại đây
