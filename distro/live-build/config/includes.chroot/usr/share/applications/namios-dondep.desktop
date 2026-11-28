@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=nClean
+Name[vi]=Dọn dẹp
+GenericName=Disk cleanup
+GenericName[vi]=Dọn dẹp dung lượng
+Comment=Reclaim disk space safely — trash, user cache, downloaded packages, old system logs; preview first, clean with confirmation, never deletes your documents
+Comment[vi]=Lấy lại dung lượng ổ đĩa an toàn — thùng rác, bộ nhớ đệm, gói cài đã tải, nhật ký cũ; xem trước rồi dọn có xác nhận, không bao giờ xoá tài liệu của bạn
+Exec=/usr/bin/namios-dondep
+Icon=trash-empty
+Terminal=false
+StartupNotify=true
+Categories=System;Utility;Filesystem;

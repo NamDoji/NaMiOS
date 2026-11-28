@@ -1,0 +1,83 @@
+#!/bin/bash
+# NaMiOS — cài module namios-dondep (app "Dọn dẹp" / nClean: tương đương Disk
+# Cleanup / Storage Sense của Windows — hiện chỗ chiếm dung lượng CÓ THỂ THU
+# HỒI (Thùng rác, bộ nhớ đệm ~/.cache, gói cài đã tải của apt, nhật ký hệ
+# thống cũ) và dọn CÓ XÁC NHẬN, KHÔNG BAO GIỜ xoá tài liệu người dùng) vào
+# /opt/namios/namios_dondep trong ảnh + tạo wrapper /usr/bin/namios-dondep.
+#
+# Mirror CHÍNH XÁC khuôn của hooks/normal/0309-namios-antoan.hook.chroot
+# (module PySide6 khác dùng khuôn "-src staged -> cp -a -> dest + wrapper").
+# Hook này chạy TRONG chroot (lb chroot_hooks), SAU khi live-build đã copy
+# xong config/includes.chroot/* vào ảnh. Vì hook ``.hook.chroot`` KHÔNG có
+# đường dẫn ngược ra repo host lúc build, nguồn mã Python thật phải đã được
+# đặt sẵn tại /opt/namios/namios_dondep-src (đường dẫn TRONG chroot, do
+# includes.chroot copy tĩnh trước đó — xem
+# ``includes.chroot/opt/namios/namios_dondep-src/`` ở repo gốc). Hook này
+# KHÔNG tự tải/lấy mã nguồn từ bất kỳ đâu khác — chỉ di chuyển file tĩnh đã
+# có sẵn trong ảnh.
+#
+# CÔNG CỤ: chỉ dùng công cụ ĐÃ CÓ sẵn trong ảnh (coreutils, apt-get,
+# journalctl, pkexec) — hook này KHÔNG thêm package nào vào package-lists.
+#
+# verified_on_host: NO — hook này CHƯA được chạy qua `lb build` nào (không có
+# live-build trên container phát triển hiện tại). Logic đã review bằng
+# `sh -n`/`bash -n` + đọc lại, và các hàm Python thuần (``probes``/
+# ``actions``) đã được unit-test trực tiếp (tests/) trong môi trường dev KHÔNG
+# có PySide6/display — hành vi thật của PySide6 + pkexec (polkit) + apt-get
+# clean/journalctl vacuum trong desktop session thật CHƯA được xác nhận trên
+# build host thật.
+#
+# AN TOAN (CLAUDE.md): set -euo pipefail; KHÔNG curl|bash; KHÔNG eval; KHÔNG
+# tải/thực thi nội dung từ xa; chỉ copy file tĩnh đã có sẵn trong chroot + tạo
+# một wrapper script tĩnh (không nội suy input nào vào shell).
+
+set -euo pipefail
+
+SRC_DIR="/opt/namios/namios_dondep-src"
+DEST_PARENT="/opt/namios"
+DEST_DIR="${DEST_PARENT}/namios_dondep"
+WRAPPER="/usr/bin/namios-dondep"
+
+if [ ! -d "${SRC_DIR}" ]; then
+    echo "namios-hook 0313: khong thay ${SRC_DIR} - includes.chroot chua copy ma nguon namios_dondep vao anh (kiem tra config/includes.chroot/opt/namios/namios_dondep-src/)" >&2
+    exit 1
+fi
+
+if [ ! -f "${SRC_DIR}/__init__.py" ] && [ ! -f "${SRC_DIR}/__main__.py" ]; then
+    echo "namios-hook 0313: ${SRC_DIR} chua co ma nguon namios_dondep that (thieu __init__.py/__main__.py). Dong bo ma nguon that vao day truoc khi build anh phat hanh; KHONG tiep tuc build gia." >&2
+    exit 1
+fi
+
+if ! command -v python3 >/dev/null 2>&1; then
+    echo "namios-hook 0313: khong co python3 trong anh - kiem tra config/package-lists/0110-desktop-familiar.list.chroot" >&2
+    exit 1
+fi
+
+mkdir -p "${DEST_PARENT}"
+rm -rf "${DEST_DIR}"
+cp -a "${SRC_DIR}" "${DEST_DIR}"
+
+cat > "${WRAPPER}" <<'EOF'
+#!/bin/sh
+# NaMiOS — wrapper chay module namios_dondep (app Don dep / nClean).
+# File tinh, khong curl|bash, khong eval; chi set PYTHONPATH tinh roi exec.
+set -eu
+export PYTHONPATH="/opt/namios${PYTHONPATH:+:${PYTHONPATH}}"
+# GUI can PySide6; app nay duoc nguoi dung bam mo thu cong (khac autostart)
+# nen KHONG the im lang bo qua neu thieu PySide6 - bao loi ro bang kdialog
+# (neu co) hoac stderr roi thoat, khong de treo/khong-phan-hoi-gi-ca khi
+# nguoi dung bam vao icon.
+if ! python3 -c "import PySide6" >/dev/null 2>&1; then
+    MESSAGE="namios-dondep: thieu PySide6 tren may nay - khong mo duoc giao dien. Can goi python3-pyside6.qtwidgets."
+    if command -v kdialog >/dev/null 2>&1; then
+        kdialog --title "Don dep" --error "$MESSAGE" || true
+    else
+        echo "$MESSAGE" >&2
+    fi
+    exit 1
+fi
+exec python3 -m namios_dondep "$@"
+EOF
+chmod 0755 "${WRAPPER}"
+
+echo "namios-hook 0313: da cai namios_dondep vao ${DEST_DIR} + tao wrapper ${WRAPPER} (CAN kiem thu that tren desktop co PySide6 + pkexec/apt-get/journalctl - verified_on_host: NO)"
