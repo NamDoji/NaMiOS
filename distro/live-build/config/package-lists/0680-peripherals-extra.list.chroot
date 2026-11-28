@@ -94,3 +94,11 @@ usbutils
 # dùng mtp-detect để báo rõ máy CÓ thấy thiết bị ở tầng USB hay không, tách
 # bạch với lỗi do Dolphin/KIO.
 mtp-tools
+
+# kdeconnect: "Ket noi dien thoai" — tuong duong Phone Link cua Windows 11
+# (thong bao dien thoai hien tren may, gui/nhan SMS, chia se tep/clipboard,
+# dung dien thoai lam remote). LAN-only, BAT BUOC ghep-doi xac nhan 2 chieu.
+# Nghien cuu Windows->NaMi vong 2 (Cuong #19434). Luu y: can mo cong firewall
+# KDE Connect (1714-1764) khi bat tuong lua — xu ly 1-cham o nSecurity sau.
+# verified_on_host: NO.
+kdeconnect

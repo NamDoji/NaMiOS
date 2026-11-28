@@ -1,0 +1,35 @@
+#!/bin/sh
+# NaMi — dat ten tieng Viet cho KDE Connect = "Ket noi dien thoai"
+# (tuong duong Phone Link cua Windows 11). Nghien cuu Windows->NaMi vong 2
+# (Cuong #19434: "cac team tiep tuc nghien cuu Windows va nang cap len NaMi").
+#
+# CACH LAM (toi thieu + an toan): chen dong Name[vi]/Comment[vi] NGAY SAU dong
+# Name=/Comment= dau tien (nam trong nhom [Desktop Entry]) cua file .desktop
+# app KDE Connect da cai — KHONG ghi de ca file, GIU nguyen Exec/Icon/MimeType.
+# FAIL-SAFE: chi sua file ton tai + CHUA co Name[vi]. Khac pattern -> bo qua.
+# Idempotent (grep guard). Luon exit 0 de khong chan `lb build`.
+set -u
+
+APPS=/usr/share/applications
+VI_NAME="Kết nối điện thoại"
+VI_COMMENT="Kết nối điện thoại với máy tính (thông báo, tin nhắn, chia sẻ tệp) — như Phone Link của Windows"
+
+for f in \
+    "$APPS/org.kde.kdeconnect.app.desktop" \
+    "$APPS/org.kde.kdeconnect.nonplasma.desktop" \
+    "$APPS/org.kde.kdeconnect.settings.desktop"
+do
+    [ -f "$f" ] || continue
+
+    if ! grep -q '^Name\[vi\]=' "$f" 2>/dev/null && grep -q '^Name=' "$f" 2>/dev/null; then
+        sed -i "0,/^Name=.*/s//&\nName[vi]=${VI_NAME}/" "$f"
+        echo "namios-hook 0312: them Name[vi] vao $f"
+    fi
+
+    if ! grep -q '^Comment\[vi\]=' "$f" 2>/dev/null && grep -q '^Comment=' "$f" 2>/dev/null; then
+        sed -i "0,/^Comment=.*/s//&\nComment[vi]=${VI_COMMENT}/" "$f"
+        echo "namios-hook 0312: them Comment[vi] vao $f"
+    fi
+done
+
+exit 0
