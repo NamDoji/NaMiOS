@@ -36,6 +36,12 @@ from namios_lich.holidays import (
     remove_reminder,
     upcoming_holidays,
 )
+from namios_lich.hoang_dao import (
+    HOANG_DAO_DISCLAIMER,
+    day_quality,
+    day_quality_for_date,
+    hoang_dao_hours_for_date,
+)
 from namios_lich.lunar import day_can_chi_for_date, month_can_chi, solar_date_to_lunar, year_can_chi
 from PySide6.QtCore import Qt  # type: ignore[import-not-found]
 from PySide6.QtGui import QColor, QFont  # type: ignore[import-not-found]
@@ -249,6 +255,10 @@ class _DayCell(QFrame):
         tooltip = d.strftime("%d/%m/%Y") + f" — {lunar.format_vi()}"
         if holiday_names:
             tooltip += "\nLễ: " + ", ".join(holiday_names)
+        # Ngày hoàng đạo/hắc đạo (theo tháng âm của chính ngày này) — additive,
+        # chỉ bổ sung vào tooltip, không đổi màu/bố cục ô.
+        day_q = day_quality(d.day, d.month, d.year, lunar.month)
+        tooltip += f"\n{day_q.nhan_dinh} (sao {day_q.sao}) — theo quan niệm dân gian"
         self.setToolTip(tooltip)
         self.setStyleSheet(
             f"QFrame {{ background-color: {bg}; border: 2px solid {border}; border-radius: 4px; }}"
@@ -356,9 +366,33 @@ class NaMiLichWindow(QMainWindow):
         self.today_canchi_label = QLabel(
             f"Ngày {day_can_chi_for_date(today)}  ·  Tháng {month_can_chi(lunar.month, lunar.year)}"
         )
+        # --- Giờ Hoàng đạo + Ngày Hoàng đạo/Hắc đạo (theo quan niệm dân gian) ---
+        # Mục THÊM VÀO (additive) — tính thuần từ namios_lich.hoang_dao, luôn kèm
+        # nhãn trung thực HOANG_DAO_DISCLAIMER ở dưới để không ngụ ý "khoa học".
+        day_q = day_quality_for_date(today)
+        hours = hoang_dao_hours_for_date(today)
+        hours_text = ", ".join(f"{h.chi} ({h.khung_gio})" for h in hours)
+        self.today_ngay_hd_label = QLabel(f"{day_q.nhan_dinh} — sao {day_q.sao}")
+        self.today_gio_hd_label = QLabel(f"Giờ hoàng đạo: {hours_text}")
+        self.today_gio_hd_label.setWordWrap(True)
+        self.today_gio_hd_label.setToolTip(
+            "Giờ tốt trong ngày:\n"
+            + "\n".join(h.format_vi() for h in hours)
+            + f"\n\n{HOANG_DAO_DISCLAIMER}"
+        )
+        self.today_hd_disclaimer_label = QLabel(HOANG_DAO_DISCLAIMER)
+        small_italic = QFont()
+        small_italic.setPointSize(8)
+        small_italic.setItalic(True)
+        self.today_hd_disclaimer_label.setFont(small_italic)
+        self.today_hd_disclaimer_label.setWordWrap(True)
+
         left.addWidget(self.today_solar_label)
         left.addWidget(self.today_lunar_label)
         left.addWidget(self.today_canchi_label)
+        left.addWidget(self.today_ngay_hd_label)
+        left.addWidget(self.today_gio_hd_label)
+        left.addWidget(self.today_hd_disclaimer_label)
         layout.addLayout(left, stretch=1)
 
         right = QVBoxLayout()

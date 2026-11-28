@@ -187,6 +187,42 @@
       "day": 22,
       "month": 12,
       "cong_lap": false
+    },
+    {
+      "id": "ngay_thanh_lap_dang",
+      "name_vi": "Ngày thành lập Đảng Cộng sản Việt Nam",
+      "type": "solar",
+      "day": 3,
+      "month": 2,
+      "cong_lap": false,
+      "note_vi": "3/2/1930 — mốc dương lịch cố định, không phải ngày nghỉ pháp định."
+    },
+    {
+      "id": "ngay_bao_chi_cach_mang",
+      "name_vi": "Ngày Báo chí Cách mạng Việt Nam",
+      "type": "solar",
+      "day": 21,
+      "month": 6,
+      "cong_lap": false,
+      "note_vi": "21/6/1925 — ngày báo Thanh Niên ra số đầu; mốc dương lịch cố định."
+    },
+    {
+      "id": "ngay_gia_dinh_vn",
+      "name_vi": "Ngày Gia đình Việt Nam",
+      "type": "solar",
+      "day": 28,
+      "month": 6,
+      "cong_lap": false,
+      "note_vi": "Theo Quyết định 72/2001/QĐ-TTg — mốc dương lịch cố định 28/6."
+    },
+    {
+      "id": "ngay_phap_luat_vn",
+      "name_vi": "Ngày Pháp luật nước CHXHCN Việt Nam",
+      "type": "solar",
+      "day": 9,
+      "month": 11,
+      "cong_lap": false,
+      "note_vi": "9/11 — ngày ban hành Hiến pháp 1946 (Luật Phổ biến, giáo dục pháp luật 2012)."
     }
   ]
 }

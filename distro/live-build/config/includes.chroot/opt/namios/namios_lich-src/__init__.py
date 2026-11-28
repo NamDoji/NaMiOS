@@ -22,6 +22,16 @@ from namios_lich.holidays import (
     save_reminders,
     upcoming_holidays,
 )
+from namios_lich.hoang_dao import (
+    HOANG_DAO_DISCLAIMER,
+    GioHoangDao,
+    NgayHoangDao,
+    day_chi_index,
+    day_quality,
+    day_quality_for_date,
+    hoang_dao_hours,
+    hoang_dao_hours_for_date,
+)
 from namios_lich.lunar import (
     CAN,
     CHI,
@@ -60,4 +70,12 @@ __all__ = [
     "add_reminder",
     "remove_reminder",
     "reminder_defs",
+    "HOANG_DAO_DISCLAIMER",
+    "GioHoangDao",
+    "NgayHoangDao",
+    "day_chi_index",
+    "day_quality",
+    "day_quality_for_date",
+    "hoang_dao_hours",
+    "hoang_dao_hours_for_date",
 ]
