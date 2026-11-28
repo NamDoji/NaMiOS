@@ -392,6 +392,69 @@ class _FirewallCard(_StatusCardBase):
 
 
 # ---------------------------------------------------------------------------
+# 2b) Kết nối điện thoại (KDE Connect) — Cho phép (mở dải cổng 1714–1764 qua
+#     pkexec, HỎI XÁC NHẬN trước) + Chặn lại/gỡ (pkexec, đảo lại). Cùng khuôn
+#     ``_FirewallCard``: mỗi nút có hộp xác nhận nêu rõ hệ quả, chạy action
+#     trong QThread riêng rồi hiện kết quả nguyên văn + làm mới thẻ.
+# ---------------------------------------------------------------------------
+class _KDEConnectCard(_StatusCardBase):
+    def __init__(self, lang: Lang, parent: QWidget | None = None) -> None:
+        super().__init__(
+            title_key="antoan.ui.card.kdeconnect.title",
+            probe_fn=probes.probe_kdeconnect_firewall,
+            lang=lang,
+            parent=parent,
+        )
+
+    def _build_actions(self, row: QHBoxLayout) -> None:
+        self._allow_btn = QPushButton(t("antoan.ui.card.kdeconnect.button.allow", lang=self._lang))
+        self._allow_btn.clicked.connect(self._on_allow_clicked)
+        self._deny_btn = QPushButton(t("antoan.ui.card.kdeconnect.button.deny", lang=self._lang))
+        self._deny_btn.clicked.connect(self._on_deny_clicked)
+        row.addWidget(self._allow_btn)
+        row.addWidget(self._deny_btn)
+        row.addStretch(1)
+
+    def _on_allow_clicked(self) -> None:
+        confirmed = QMessageBox.question(
+            self,
+            t("antoan.ui.card.kdeconnect.title", lang=self._lang),
+            t("antoan.ui.card.kdeconnect.confirm_allow", lang=self._lang),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if confirmed != QMessageBox.StandardButton.Yes:
+            return
+        self._allow_btn.setEnabled(False)
+        if not self._run_action(actions.allow_kdeconnect_firewall, self._on_allow_done):
+            self._allow_btn.setEnabled(True)
+
+    def _on_allow_done(self, result: actions.ActionResult) -> None:
+        self._allow_btn.setEnabled(True)
+        _show_result(self, success=result.success, message=result.message, lang=self._lang)
+        self.refresh()
+
+    def _on_deny_clicked(self) -> None:
+        confirmed = QMessageBox.question(
+            self,
+            t("antoan.ui.card.kdeconnect.title", lang=self._lang),
+            t("antoan.ui.card.kdeconnect.confirm_deny", lang=self._lang),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if confirmed != QMessageBox.StandardButton.Yes:
+            return
+        self._deny_btn.setEnabled(False)
+        if not self._run_action(actions.deny_kdeconnect_firewall, self._on_deny_done):
+            self._deny_btn.setEnabled(True)
+
+    def _on_deny_done(self, result: actions.ActionResult) -> None:
+        self._deny_btn.setEnabled(True)
+        _show_result(self, success=result.success, message=result.message, lang=self._lang)
+        self.refresh()
+
+
+# ---------------------------------------------------------------------------
 # 3) AppArmor — CHỈ xem chi tiết hồ sơ đang nạp (pkexec). KHÔNG có nút "bật"
 #    (enforce LSM cần tham số kernel + reboot, xem probes.probe_apparmor).
 # ---------------------------------------------------------------------------
@@ -553,6 +616,7 @@ class AntoanWindow(QMainWindow):
         self._cards = [
             _UpdateCard(self._lang),
             _FirewallCard(self._lang),
+            _KDEConnectCard(self._lang),
             _ApparmorCard(self._lang),
             _AntivirusCard(self._lang),
             _BackupCard(self._lang),

@@ -122,6 +122,24 @@ _VI: dict[str, str] = {
         "Khi tắt, máy sẽ KHÔNG còn chặn kết nối lạ đến — chỉ nên tắt khi bạn "
         "thật sự cần (ví dụ để gỡ lỗi mạng) rồi bật lại sau."
     ),
+    "antoan.ui.card.kdeconnect.title": "Kết nối điện thoại (Phone Link)",
+    "antoan.ui.card.kdeconnect.button.allow": "Cho phép Kết nối điện thoại",
+    "antoan.ui.card.kdeconnect.button.deny": "Chặn lại (gỡ cho phép)",
+    "antoan.ui.card.kdeconnect.confirm_allow": (
+        "Cho phép Kết nối điện thoại? Thao tác này MỞ dải cổng 1714–1764 (cả "
+        "TCP lẫn UDP) trên tường lửa để điện thoại trong CÙNG mạng LAN (Wi-Fi "
+        "nhà bạn) ghép đôi và trao đổi dữ liệu với máy — giống Phone Link của "
+        "Windows. CHỈ bật nếu bạn thật sự dùng Kết nối điện thoại (đã/đang cài "
+        "app KDE Connect trên điện thoại và sẽ ghép đôi thủ công). Chỉ áp dụng "
+        "trong mạng nội bộ, KHÔNG mở máy ra Internet. Bạn sẽ được yêu cầu nhập "
+        "mật khẩu quản trị (có thể hỏi 2 lần, cho TCP và UDP)."
+    ),
+    "antoan.ui.card.kdeconnect.confirm_deny": (
+        "Chặn lại cổng Kết nối điện thoại? Thao tác này GỠ dải cổng 1714–1764 "
+        "(cả TCP lẫn UDP) khỏi tường lửa — điện thoại sẽ KHÔNG còn kết nối "
+        "được tới máy qua Kết nối điện thoại nữa. Bạn sẽ được yêu cầu nhập mật "
+        "khẩu quản trị."
+    ),
     "antoan.ui.card.apparmor.title": "AppArmor",
     "antoan.ui.card.apparmor.button.detail": "Xem chi tiết hồ sơ đang nạp (cần quyền quản trị)",
     "antoan.ui.card.antivirus.title": "Quét virus (ClamAV)",
@@ -173,6 +191,25 @@ _EN: dict[str, str] = {
         "password. While disabled, the machine will NOT block unsolicited "
         "incoming connections — only disable it when you truly need to (e.g. "
         "network debugging) and re-enable it afterwards."
+    ),
+    "antoan.ui.card.kdeconnect.title": "Phone connection (KDE Connect)",
+    "antoan.ui.card.kdeconnect.button.allow": "Allow phone connection",
+    "antoan.ui.card.kdeconnect.button.deny": "Block again (remove)",
+    "antoan.ui.card.kdeconnect.confirm_allow": (
+        "Allow phone connection? This OPENS the 1714–1764 port range (both TCP "
+        "and UDP) on the firewall so a phone on the SAME LAN (your home Wi-Fi) "
+        "can pair and exchange data with this machine — like Windows' Phone "
+        "Link. Only enable this if you actually use the phone connection (the "
+        "KDE Connect app installed on your phone and you will pair manually). "
+        "It applies to the local network only and does NOT expose the machine "
+        "to the Internet. You'll be asked for your admin password (possibly "
+        "twice, for TCP and UDP)."
+    ),
+    "antoan.ui.card.kdeconnect.confirm_deny": (
+        "Block the phone-connection ports again? This REMOVES the 1714–1764 "
+        "port range (both TCP and UDP) from the firewall — phones will no "
+        "longer be able to connect to this machine via the phone connection. "
+        "You'll be asked for your admin password."
     ),
     "antoan.ui.card.apparmor.title": "AppArmor",
     "antoan.ui.card.apparmor.button.detail": "View loaded profiles (needs admin)",

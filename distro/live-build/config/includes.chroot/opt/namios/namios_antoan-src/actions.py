@@ -32,12 +32,21 @@ __all__ = [
     "enable_firewall",
     "disable_firewall",
     "view_firewall_detail",
+    "allow_kdeconnect_firewall",
+    "deny_kdeconnect_firewall",
     "view_apparmor_detail",
     "run_clamav_scan",
     "update_clamav_signatures",
     "open_update_center",
     "open_backup_settings",
 ]
+
+#: Dải cổng KDE Connect ("Kết nối điện thoại" ~ Phone Link của Windows) dùng
+#: cho việc phát hiện thiết bị + truyền dữ liệu trong mạng LAN — đây là dải
+#: CHÍNH THỨC theo tài liệu KDE Connect (1714–1764 TCP và UDP). Khai báo một
+#: nơi để action mở (allow) và đảo (deny) dùng chung MỘT hằng, không có hai
+#: nguồn sự thật.
+_KDECONNECT_PORT_RANGE = "1714:1764"
 
 # 120s: bao trùm CẢ thời gian người dùng tự nhập mật khẩu trong hộp thoại
 # polkit (pkexec). 25s cũ quá ngắn — người dùng thao tác chậm (đúng nhóm người
@@ -125,6 +134,29 @@ def _run_privileged(argv: list[str], *, timeout: float) -> ActionResult:
     return ActionResult(success=True, message=_trim_output(combined) or "Hoàn tất, không có kết quả trả về.")
 
 
+def _run_privileged_sequence(argv_list: list[list[str]], *, timeout: float) -> ActionResult:
+    """Chạy LẦN LƯỢT nhiều ``argv`` qua ``pkexec`` — MỖI argv là MỘT lần gọi
+    ``pkexec`` riêng (đúng khuôn ``_run_privileged``: argv tĩnh, ``shell=False``,
+    có timeout). DỪNG NGAY khi một lệnh thất bại (fail-safe: không chạy tiếp
+    lệnh sau nếu lệnh trước lỗi / người dùng từ chối polkit) và trả về nguyên
+    văn kết quả của lệnh lỗi đó. Khi TẤT CẢ thành công, gộp output lại.
+
+    Dùng cho các hành động cần ≥2 lệnh ``ufw`` liên tiếp (vd mở dải cổng cho
+    cả TCP lẫn UDP) — ``ufw(8)`` BẮT BUỘC nêu rõ protocol khi thao tác một DẢI
+    cổng ("Port ranges must be defined with a protocol"), nên KHÔNG thể gộp
+    tcp+udp vào một lệnh. Lưu ý: polkit có thể hỏi mật khẩu cho TỪNG lệnh (trừ
+    khi chính sách polkit nhớ phiên — ``auth_admin_keep``)."""
+
+    messages: list[str] = []
+    for argv in argv_list:
+        result = _run_privileged(argv, timeout=timeout)
+        if not result.success:
+            return result
+        if result.message:
+            messages.append(result.message)
+    return ActionResult(success=True, message="\n".join(messages) or "Hoàn tất, không có kết quả trả về.")
+
+
 def _launch_detached(argv: list[str]) -> bool:
     """Mở một ứng dụng GUI độc lập (KHÔNG chờ, KHÔNG capture output — giống
     ``launch_bg`` trong các script bash hiện có của repo, vd
@@ -178,6 +210,57 @@ def view_firewall_detail() -> ActionResult:
     if ufw_bin is None:
         return ActionResult(success=False, message="Chưa cài UFW — cài: sudo apt install ufw")
     return _run_privileged([ufw_bin, "status", "verbose"], timeout=_PRIVILEGED_ACTION_TIMEOUT_SECONDS)
+
+
+# ---------------------------------------------------------------------------
+# Tường lửa cho "Kết nối điện thoại" (KDE Connect ~ Phone Link) — CẦN quyền
+# quản trị. UFW mặc định CHẶN mọi kết nối ĐẾN máy, nên để điện thoại trong
+# cùng mạng LAN ghép đôi/kết nối được thì phải MỞ TƯỜNG MINH dải cổng
+# 1714–1764 (TCP+UDP). KHÔNG mở mặc định (đúng sổ rủi ro) — chỉ mở khi người
+# dùng bấm nút CÓ XÁC NHẬN ở Trung tâm An toàn. Có action đảo (deny) để gỡ.
+#
+# Dùng dải cổng TƯỜNG MINH thay vì app-profile ``ufw allow "KDE Connect"``:
+# tên app-profile của ufw phụ thuộc gói kdeconnect có ship file
+# ``/etc/ufw/applications.d/*`` hay không — KHÔNG chắc chắn trên mọi bản, nên
+# mở dải cổng tĩnh an toàn & tường minh hơn (không gán mù một tên profile).
+#
+# verified_on_host: NO — logic review bằng đọc lại + py_compile; hành vi THẬT
+# của ``ufw allow 1714:1764/tcp|udp`` qua pkexec (số lần hỏi polkit, thông báo
+# "Rule added"/"non-existent rule") CHƯA xác nhận trên desktop session có ufw
+# cài thật — cần boot-test (xem OUTPUT cho lead).
+# ---------------------------------------------------------------------------
+def allow_kdeconnect_firewall() -> ActionResult:
+    ufw_bin = _which("ufw")
+    if ufw_bin is None:
+        return ActionResult(success=False, message="Chưa cài UFW — cài: sudo apt install ufw")
+    # Người dùng đã xác nhận ở hộp thoại "Cho phép Kết nối điện thoại" của app
+    # TRƯỚC khi gọi hàm này. Hai lệnh tĩnh (tcp rồi udp) — xem
+    # ``_run_privileged_sequence`` vì sao phải tách.
+    return _run_privileged_sequence(
+        [
+            [ufw_bin, "allow", f"{_KDECONNECT_PORT_RANGE}/tcp"],
+            [ufw_bin, "allow", f"{_KDECONNECT_PORT_RANGE}/udp"],
+        ],
+        timeout=_PRIVILEGED_ACTION_TIMEOUT_SECONDS,
+    )
+
+
+def deny_kdeconnect_firewall() -> ActionResult:
+    ufw_bin = _which("ufw")
+    if ufw_bin is None:
+        return ActionResult(success=False, message="Chưa cài UFW — cài: sudo apt install ufw")
+    # Đảo lại ``allow_kdeconnect_firewall`` — gỡ CẢ luật tcp lẫn udp đã mở.
+    # ``ufw delete allow ...`` là cú pháp CHÍNH THỨC của ufw(8). Nếu một luật
+    # không tồn tại (vd chỉ mở một chiều trước đó), ufw trả mã lỗi và câu
+    # thông báo nguyên văn được hiển thị lại cho người dùng — KHÔNG giả vờ
+    # thành công.
+    return _run_privileged_sequence(
+        [
+            [ufw_bin, "delete", "allow", f"{_KDECONNECT_PORT_RANGE}/tcp"],
+            [ufw_bin, "delete", "allow", f"{_KDECONNECT_PORT_RANGE}/udp"],
+        ],
+        timeout=_PRIVILEGED_ACTION_TIMEOUT_SECONDS,
+    )
 
 
 # ---------------------------------------------------------------------------

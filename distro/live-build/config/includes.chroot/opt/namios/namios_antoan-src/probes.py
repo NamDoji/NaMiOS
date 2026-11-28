@@ -36,10 +36,17 @@ __all__ = [
     "CardStatus",
     "probe_update",
     "probe_firewall",
+    "probe_kdeconnect_firewall",
     "probe_apparmor",
     "probe_antivirus",
     "probe_backup",
 ]
+
+#: Dải cổng KDE Connect ("Kết nối điện thoại"); khớp đúng hằng
+#: ``actions._KDECONNECT_PORT_RANGE`` (một nguồn sự thật về con số cổng, nêu
+#: để probe tìm trong ``ufw status`` và UI hiển thị thống nhất).
+_KDECONNECT_PORT_START = "1714"
+_KDECONNECT_PORT_END = "1764"
 
 #: Timeout mặc định cho các probe đọc trạng thái nhanh (systemctl/aa-enabled/
 #: dpkg-query) — các lệnh này về bản chất chỉ đọc file/trạng thái cục bộ, nên
@@ -252,6 +259,78 @@ def probe_firewall() -> CardStatus:
         "Xem đầy đủ các luật chi tiết (ufw status verbose) cần quyền quản trị "
         "— bấm 'Xem chi tiết luật'."
     )
+    return CardStatus(installed=True, ok=ok, headline=headline, detail="\n".join(detail_lines))
+
+
+# ---------------------------------------------------------------------------
+# 2b) Kết nối điện thoại (KDE Connect ~ Phone Link) — dải cổng 1714–1764 đã
+#     được MỞ trên tường lửa chưa? Danh sách luật ufw (``ufw status``) CẦN
+#     quyền root; ở phiên desktop thường (không root) KHÔNG đọc được -> trả
+#     ``ok=None`` + mời bấm "Xem chi tiết luật" (qua pkexec) ở thẻ Tường lửa.
+#     Việc MỞ cổng là ``actions.allow_kdeconnect_firewall`` (pkexec, có xác
+#     nhận). Fail-safe như mọi probe khác.
+# ---------------------------------------------------------------------------
+def probe_kdeconnect_firewall() -> CardStatus:
+    ufw_bin = _which("ufw")
+    if ufw_bin is None:
+        return CardStatus(
+            installed=False,
+            ok=None,
+            headline="Chưa cài UFW",
+            detail=(
+                "Không kiểm tra/mở được cổng cho Kết nối điện thoại vì chưa có "
+                "tường lửa UFW trên máy này. (KDE Connect vẫn có thể hoạt động "
+                "nếu máy không bật tường lửa, nhưng NaMi bật UFW mặc định.)"
+            ),
+            install_hint="sudo apt install ufw",
+        )
+
+    service_state = _systemctl_is_active("ufw.service")
+    firewall_on = service_state == "active"
+
+    # ``ufw status`` CẦN quyền root — ở phiên desktop thường lệnh trả lỗi và
+    # KHÔNG liệt kê luật. Chỉ thử đọc khi đang chạy BẰNG root (hiếm); ngược lại
+    # để ``allowed=None`` (không đoán bừa "đã mở/chưa mở").
+    allowed: bool | None = None
+    try:
+        is_root = os.geteuid() == 0
+    except AttributeError:  # pragma: no cover - geteuid luôn có trên Linux đích
+        is_root = False
+    if is_root:
+        result = _run([ufw_bin, "status"])
+        text = _stdout_text(result)
+        if result is not None and result.returncode == 0 and text:
+            # ufw in dải dưới dạng "1714:1764/tcp" (hoặc liệt kê từng cổng tuỳ
+            # bản); tìm cổng đầu dải là đủ để biết luật đã được thêm.
+            allowed = _KDECONNECT_PORT_START in text
+
+    if allowed is True:
+        headline = "Đã mở cổng cho Kết nối điện thoại (dải 1714–1764)"
+        ok: bool | None = True
+    elif allowed is False:
+        headline = "Chưa mở cổng cho Kết nối điện thoại"
+        ok = False
+    else:
+        headline = "Cần quyền quản trị để kiểm tra cổng Kết nối điện thoại"
+        ok = None
+
+    detail_lines = [
+        "Kết nối điện thoại (KDE Connect — tương đương Phone Link của Windows) "
+        "cần mở dải cổng 1714–1764 (TCP và UDP) để điện thoại trong CÙNG mạng "
+        "LAN (Wi-Fi nhà bạn) ghép đôi và trao đổi dữ liệu với máy.",
+        "Chỉ áp dụng trong mạng nội bộ — KHÔNG mở máy ra Internet; và bạn vẫn "
+        "phải GHÉP ĐÔI thủ công trên cả điện thoại lẫn máy thì mới kết nối.",
+    ]
+    if not firewall_on:
+        detail_lines.append(
+            "Lưu ý: tường lửa đang TẮT nên hiện mọi cổng vốn đã không bị chặn "
+            "— chỉ cần mở dải cổng này khi bạn BẬT tường lửa."
+        )
+    if allowed is None:
+        detail_lines.append(
+            "Để xem chắc chắn luật đã mở hay chưa, bấm 'Xem chi tiết luật (cần "
+            "quyền quản trị)' ở thẻ Tường lửa phía trên."
+        )
     return CardStatus(installed=True, ok=ok, headline=headline, detail="\n".join(detail_lines))
 
 
