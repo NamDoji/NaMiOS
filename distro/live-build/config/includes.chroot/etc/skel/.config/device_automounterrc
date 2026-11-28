@@ -1,0 +1,12 @@
+# NaMi — tu dong gan (mount) USB/o ngoai khi CAM VAO va khi dang nhap, giong
+# thoi quen Windows (US-05 "cam USB tu nhan"). Day la cau hinh cua Plasma
+# removable-device automounter (kcm_device_automounter / kded module). Khong
+# co file nay, KDE mac dinh CHI hien thong bao thiet bi + mount-khi-bam; co
+# file nay thi o cam vao duoc mount ngay.
+#
+# verified_on_host: NO — can build + boot that de xac nhan kded nap dung key.
+[General]
+AutomountEnabled=true
+AutomountOnLogin=true
+AutomountOnPlugin=true
+AutomountUnknownDevices=true

@@ -30,6 +30,7 @@ from namios_security import ExecPolicyError, run_argv
 __all__ = [
     "ActionResult",
     "enable_firewall",
+    "disable_firewall",
     "view_firewall_detail",
     "view_apparmor_detail",
     "run_clamav_scan",
@@ -159,6 +160,17 @@ def enable_firewall() -> ActionResult:
     # phải bỏ qua bước xác nhận của NaMiOS (người dùng đã xác nhận ở hộp
     # thoại "Bật tường lửa" của chính app này TRƯỚC khi gọi hàm này).
     return _run_privileged([ufw_bin, "--force", "enable"], timeout=_PRIVILEGED_ACTION_TIMEOUT_SECONDS)
+
+
+def disable_firewall() -> ActionResult:
+    ufw_bin = _which("ufw")
+    if ufw_bin is None:
+        return ActionResult(success=False, message="Chưa cài UFW — cài: sudo apt install ufw")
+    # Tiêu chí nghiệm thu pilot (US-19): "bật/TẮT được tường lửa". `ufw disable`
+    # là cờ CHÍNH THỨC của ufw(8); người dùng đã xác nhận ở hộp thoại "Tắt
+    # tường lửa" của app TRƯỚC khi gọi hàm này. Không có bước tương tác nên
+    # không cần --force (giữ argv tối thiểu, tĩnh, qua pkexec).
+    return _run_privileged([ufw_bin, "disable"], timeout=_PRIVILEGED_ACTION_TIMEOUT_SECONDS)
 
 
 def view_firewall_detail() -> ActionResult:

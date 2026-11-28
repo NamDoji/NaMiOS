@@ -141,8 +141,13 @@ def install_package(*, method: str, package_id: str) -> InstallResult:
         apt_get = _which("apt-get")
         if apt_get is None:
             return InstallResult(success=False, message="Không tìm thấy apt-get trên máy này.")
+        # ``package_id`` có thể liệt kê NHIỀU gói cách nhau bằng khoảng trắng
+        # (vd "python3-dev python3-venv") — tách thành từng phần tử argv TĨNH,
+        # KHÔNG qua shell (vẫn giữ nguyên tắc không chèn lệnh). Một tên gói
+        # đơn -> list một phần tử, hành vi y hệt trước.
+        packages = package_id.split()
         return _run_privileged(
-            [apt_get, "install", "-y", package_id], timeout=_INSTALL_TIMEOUT_SECONDS
+            [apt_get, "install", "-y", *packages], timeout=_INSTALL_TIMEOUT_SECONDS
         )
 
     if method == "flatpak":

@@ -22,3 +22,10 @@ grub-pc
 grub-pc-bin
 grub2-common
 grub-efi-amd64-bin
+
+# os-prober: de `update-grub` (Calamares chay o he dich) PHAT HIEN Windows va
+# cac OS khac -> menu GRUB sau cai co muc chon Windows (US-18 dual-boot). Can
+# di kem GRUB_DISABLE_OS_PROBER=false (hook 0138-grub-osprober). DATA-CRITICAL:
+# chi BAT KHA NANG nhan Windows; luong cai van phai test tren may co Windows
+# that moi cham dat. verified_on_host: NO.
+os-prober

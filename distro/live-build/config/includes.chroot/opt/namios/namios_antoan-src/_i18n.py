@@ -110,11 +110,17 @@ _VI: dict[str, str] = {
     "antoan.ui.card.update.button.open": "Mở Trung tâm cập nhật",
     "antoan.ui.card.firewall.title": "Tường lửa (UFW)",
     "antoan.ui.card.firewall.button.enable": "Bật tường lửa",
+    "antoan.ui.card.firewall.button.disable": "Tắt tường lửa",
     "antoan.ui.card.firewall.button.detail": "Xem chi tiết luật (cần quyền quản trị)",
     "antoan.ui.card.firewall.confirm_enable": (
         "Bật tường lửa (UFW)? Bạn sẽ được yêu cầu nhập mật khẩu quản trị. "
         "Việc này chặn kết nối lạ đến máy bạn, không ảnh hưởng kết nối ra "
         "ngoài (web, tải tệp, v.v.)."
+    ),
+    "antoan.ui.card.firewall.confirm_disable": (
+        "Tắt tường lửa (UFW)? Bạn sẽ được yêu cầu nhập mật khẩu quản trị. "
+        "Khi tắt, máy sẽ KHÔNG còn chặn kết nối lạ đến — chỉ nên tắt khi bạn "
+        "thật sự cần (ví dụ để gỡ lỗi mạng) rồi bật lại sau."
     ),
     "antoan.ui.card.apparmor.title": "AppArmor",
     "antoan.ui.card.apparmor.button.detail": "Xem chi tiết hồ sơ đang nạp (cần quyền quản trị)",
@@ -155,11 +161,18 @@ _EN: dict[str, str] = {
     "antoan.ui.card.update.button.open": "Open Update Center",
     "antoan.ui.card.firewall.title": "Firewall (UFW)",
     "antoan.ui.card.firewall.button.enable": "Enable firewall",
+    "antoan.ui.card.firewall.button.disable": "Disable firewall",
     "antoan.ui.card.firewall.button.detail": "View rule details (needs admin)",
     "antoan.ui.card.firewall.confirm_enable": (
         "Enable the firewall (UFW)? You'll be asked for your admin "
         "password. This blocks unsolicited incoming connections; it does not "
         "affect outgoing connections (browsing, downloads…)."
+    ),
+    "antoan.ui.card.firewall.confirm_disable": (
+        "Disable the firewall (UFW)? You'll be asked for your admin "
+        "password. While disabled, the machine will NOT block unsolicited "
+        "incoming connections — only disable it when you truly need to (e.g. "
+        "network debugging) and re-enable it afterwards."
     ),
     "antoan.ui.card.apparmor.title": "AppArmor",
     "antoan.ui.card.apparmor.button.detail": "View loaded profiles (needs admin)",

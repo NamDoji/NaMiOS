@@ -24,3 +24,9 @@ python3
 # python3-pyside6.qtwidgets = submodule QtWidgets (trixie KHONG co goi tran
 # python3-pyside6); keo theo qtcore/qtgui -> du cho namios_welcome import PySide6.QtWidgets.
 python3-pyside6.qtwidgets
+
+# xdg-user-dirs: sinh san thu muc chuan nguoi dung (~/Desktop, ~/Documents,
+# ~/Downloads...) khi dang nhap lan dau -> dam bao Folder View desktop + cac
+# shortcut "May tinh cua toi / Tai lieu" tro dung thu muc that (US-01). Khai
+# bao tuong minh thay vi dua vao /etc/skel copy thuan. verified_on_host: NO.
+xdg-user-dirs

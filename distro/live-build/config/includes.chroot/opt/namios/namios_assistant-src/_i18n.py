@@ -76,6 +76,12 @@ _VI: dict[str, str] = {
         "KHÔNG tự đoán một đường link tải để tránh rủi ro — hãy thử mở nStore "
         "(Trung tâm phần mềm) hoặc tìm trong Cài đặt → Ứng dụng."
     ),
+    "assistant.engine.catalog.no_driver": (
+        "Chưa nhận ra đúng driver cho thiết bị này. Nêu rõ hãng/đời máy "
+        "(ví dụ: HP, Canon, Epson, Brother…) để Trợ lý tìm đúng driver, hoặc "
+        "mở công cụ Thêm máy in / Kết nối (nConnect) bằng nút bên dưới để "
+        "thiết lập trực tiếp."
+    ),
     # --- engine: Task Concierge (kho TÁC VỤ desktop đã kiểm duyệt) ---
     "assistant.engine.task.found": (
         "Đây là hướng dẫn nhanh cho: **{title}**. Xem các bước và bấm nút bên "
@@ -221,6 +227,12 @@ _EN: dict[str, str] = {
         "This isn't in NaMi's curated catalog yet. The Assistant will NOT guess a "
         "download link — try opening nStore (the software center) or searching in "
         "Settings → Apps."
+    ),
+    "assistant.engine.catalog.no_driver": (
+        "Couldn't match a driver for this device yet. Name the brand/model "
+        "(e.g. HP, Canon, Epson, Brother…) so the Assistant can find the right "
+        "driver, or open the Add Printer / Connect (nConnect) tool with the "
+        "button below to set it up directly."
     ),
     "assistant.engine.task.found": (
         "Here's a quick guide for: **{title}**. See the steps and click the "

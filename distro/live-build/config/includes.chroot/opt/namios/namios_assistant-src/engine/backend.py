@@ -162,7 +162,16 @@ class AssistantEngine:
                 )
                 answer_text = t(found_key, lang=resolved, title=install_plan.title)
             else:
-                answer_text = t("assistant.engine.catalog.no_match", lang=resolved)
+                # driver_request không khớp driver nào (vd "máy in không nhận"
+                # mà chưa nêu hãng) -> câu riêng cho thiết bị/driver + để
+                # related_tools (nConnect/Thêm máy in) làm nút, KHÔNG dùng câu
+                # "không có phần mềm" của luồng cài app (đọc sai ngữ cảnh lỗi).
+                no_match_key = (
+                    "assistant.engine.catalog.no_driver"
+                    if catalog_lookup.intent == "driver_request"
+                    else "assistant.engine.catalog.no_match"
+                )
+                answer_text = t(no_match_key, lang=resolved)
         else:
             # Task Concierge: "làm sao để thay đổi giao diện?"/"tôi muốn kết
             # nối Wi-Fi" -> tra kho TÁC VỤ đã kiểm duyệt (``task_catalog``),

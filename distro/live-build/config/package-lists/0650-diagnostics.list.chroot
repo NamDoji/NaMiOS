@@ -32,3 +32,8 @@
 kdialog
 pciutils
 systemd-coredump
+
+# htop: trinh theo doi CPU/RAM/tien trinh dang dong tren terminal — dev danh
+# gia hieu nang/on dinh khi code dai (US-17), bo tro cho plasma-systemmonitor
+# (GUI). Co trong trixie/main. verified_on_host: NO.
+htop

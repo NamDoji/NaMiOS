@@ -21,3 +21,9 @@ firefox-esr-l10n-vi
 # hỗ trợ .accdb (Access 2007+) còn một phần; xem docs/support/OFFICE-SUITE.md.
 # verified_on_host: NO — mdbtools có trong trixie/main, xác nhận lại trên build host.
 mdbtools
+
+# xdg-utils: cung cấp `xdg-open` — app Việt (namios_dichvu "Cổng Dịch vụ")
+# dùng xdg-open để mở Thuế/BHXH/Dịch vụ công trong trình duyệt mặc định.
+# KDE thường kéo theo gián tiếp, nhưng khai báo tường minh để nút "Mở web"
+# không bao giờ hỏng (US-04). verified_on_host: NO.
+xdg-utils

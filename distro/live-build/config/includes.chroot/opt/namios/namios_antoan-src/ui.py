@@ -334,9 +334,12 @@ class _FirewallCard(_StatusCardBase):
     def _build_actions(self, row: QHBoxLayout) -> None:
         self._enable_btn = QPushButton(t("antoan.ui.card.firewall.button.enable", lang=self._lang))
         self._enable_btn.clicked.connect(self._on_enable_clicked)
+        self._disable_btn = QPushButton(t("antoan.ui.card.firewall.button.disable", lang=self._lang))
+        self._disable_btn.clicked.connect(self._on_disable_clicked)
         self._detail_btn = QPushButton(t("antoan.ui.card.firewall.button.detail", lang=self._lang))
         self._detail_btn.clicked.connect(self._on_detail_clicked)
         row.addWidget(self._enable_btn)
+        row.addWidget(self._disable_btn)
         row.addWidget(self._detail_btn)
         row.addStretch(1)
 
@@ -356,6 +359,25 @@ class _FirewallCard(_StatusCardBase):
 
     def _on_enable_done(self, result: actions.ActionResult) -> None:
         self._enable_btn.setEnabled(True)
+        _show_result(self, success=result.success, message=result.message, lang=self._lang)
+        self.refresh()
+
+    def _on_disable_clicked(self) -> None:
+        confirmed = QMessageBox.question(
+            self,
+            t("antoan.ui.card.firewall.title", lang=self._lang),
+            t("antoan.ui.card.firewall.confirm_disable", lang=self._lang),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if confirmed != QMessageBox.StandardButton.Yes:
+            return
+        self._disable_btn.setEnabled(False)
+        if not self._run_action(actions.disable_firewall, self._on_disable_done):
+            self._disable_btn.setEnabled(True)
+
+    def _on_disable_done(self, result: actions.ActionResult) -> None:
+        self._disable_btn.setEnabled(True)
         _show_result(self, success=result.success, message=result.message, lang=self._lang)
         self.refresh()
 

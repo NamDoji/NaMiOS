@@ -1,0 +1,40 @@
+#!/bin/sh
+# NaMi — BAT GRUB phat hien Windows (dual-boot) khi cai dat.
+#
+# LY DO (US-18, dot dung thu ~10 nhan vien + may van phong co san Windows):
+# sau khi cai NaMi canh Windows, menu khoi dong phai cho chon Windows HOAC
+# NaMi. Debian 13 (trixie) GRUB mac dinh dat GRUB_DISABLE_OS_PROBER=true nen
+# `update-grub` BO QUA os-prober -> KHONG co muc Windows trong menu du o cung
+# van con Windows. Hook nay dat lai =false tren he thong (file se theo vao he
+# DICH khi Calamares unpackfs) -> luc Calamares chay update-grub o he dich,
+# os-prober (them o package-lists/0700-installer.list.chroot) se do ra Windows
+# va tao muc GRUB tuong ung.
+#
+# PHAM VI: CHI bat kha nang phat hien. KHONG dong vao luong chia phan vung /
+# chon o dia cua Calamares. DATA-CRITICAL: dual-boot end-to-end (giu nguyen
+# Windows + du lieu) PHAI test tren may co Windows that moi cham dat.
+# verified_on_host: NO.
+#
+# AN TOAN / MERGE: sua TAI CHO /etc/default/grub (khong ghi de ca file). Neu
+# da co dong GRUB_DISABLE_OS_PROBER -> doi gia tri ve false; neu chua co ->
+# them vao cuoi. Idempotent (chay lai van ra dung mot dong =false). Luon
+# exit 0 de khong chan `lb build`.
+set -u
+
+GRUB_DEFAULT_FILE=/etc/default/grub
+
+if [ ! -f "$GRUB_DEFAULT_FILE" ]; then
+    echo "namios-hook 0138: khong thay $GRUB_DEFAULT_FILE (grub chua cai?) - BO QUA, khong chan build" >&2
+    exit 0
+fi
+
+if grep -q '^[[:space:]]*#*[[:space:]]*GRUB_DISABLE_OS_PROBER=' "$GRUB_DEFAULT_FILE"; then
+    # Co dong (co the dang comment hoac =true) -> ep ve mot dong =false.
+    sed -i -E 's|^[[:space:]]*#*[[:space:]]*GRUB_DISABLE_OS_PROBER=.*$|GRUB_DISABLE_OS_PROBER=false|' "$GRUB_DEFAULT_FILE"
+    echo "namios-hook 0138: dat GRUB_DISABLE_OS_PROBER=false (sua dong co san)"
+else
+    printf '\n# NaMi: cho phep os-prober do Windows/OS khac -> menu dual-boot (US-18)\nGRUB_DISABLE_OS_PROBER=false\n' >> "$GRUB_DEFAULT_FILE"
+    echo "namios-hook 0138: them GRUB_DISABLE_OS_PROBER=false vao cuoi file"
+fi
+
+exit 0

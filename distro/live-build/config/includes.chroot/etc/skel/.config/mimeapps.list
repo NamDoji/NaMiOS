@@ -33,6 +33,14 @@ application/vnd.oasis.opendocument.text=libreoffice-writer.desktop
 application/vnd.oasis.opendocument.spreadsheet=libreoffice-calc.desktop
 application/vnd.oasis.opendocument.presentation=libreoffice-impress.desktop
 application/pdf=org.kde.okular.desktop
+# Dolphin = trinh quan ly tep mac dinh (US-02 "quan ly tep kieu Windows") — ghim
+# tuong minh de khong phu thuoc thu tu alphabet giua cac .desktop khai inode/directory.
+inode/directory=org.kde.dolphin.desktop
+# Trinh duyet mac dinh = Firefox ESR -> app Viet (Cong Dich vu) mo Thue/BHXH
+# dung trinh duyet (US-04).
+x-scheme-handler/http=firefox-esr.desktop
+x-scheme-handler/https=firefox-esr.desktop
+text/html=firefox-esr.desktop
 
 [Added Associations]
 application/vnd.openxmlformats-officedocument.wordprocessingml.document=libreoffice-writer.desktop;
