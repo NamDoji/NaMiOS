@@ -627,7 +627,19 @@ apply_recipe() {
 # THẬT trong winetricks (nhóm 'dll'/'dotnet'); chặn verb tuỳ ý. (Recipe riêng
 # vẫn có thể dùng verb khác qua `create --recipe` — apply_recipe whitelist
 # theo regex; đây là allowlist HẸP HƠN cho riêng lệnh tiện ích này.)
-DOTNET_VERB_ALLOWLIST="dotnet20 dotnet20sp1 dotnet20sp2 dotnet30 dotnet30sp1 dotnet35 dotnet35sp1 dotnet40 dotnet45 dotnet452 dotnet46 dotnet462 dotnet471 dotnet472 dotnet48 dotnet20sdk dotnetdesktop6 dotnetdesktop7 dotnetdesktop8 dotnet6 dotnet7 dotnet8 dotnet_verifier"
+#   - KHÔNG tự chạy gì: allowlist CHỈ quyết định verb nào ĐƯỢC PHÉP khi người
+#     dùng CHỦ ĐỘNG gọi `prepare-dotnet --framework <verb>`. Mono-first vẫn
+#     giữ nguyên (report_dotnet_readiness ưu tiên Wine-Mono; .NET Framework
+#     thật chỉ cài khi người dùng chọn tường minh). "Có trong allowlist" KHÔNG
+#     nghĩa là sẽ được cài, càng KHÔNG nghĩa là app .NET sẽ chạy đúng (ADR-0015).
+#   - dotnet461/dotnet481 là verb .NET Framework 4.6.1/4.8.1 CÓ THẬT trong
+#     winetricks (lấp khoảng trống giữa dotnet46→dotnet462 và sau dotnet48).
+#     dotnet481 đáng chú ý vì công cụ ký số eTax ("eSigner"/"CT Signing") ghi
+#     yêu cầu .NET Framework 4.8/4.8.1 phía Windows (WINE-COMPAT-MATRIX.md §2)
+#     — nhưng nhánh USB-token đó vẫn `blocked` do thiếu driver kernel, thêm
+#     verb KHÔNG đổi điều đó; chỉ để prepare-dotnet đủ phiên bản khi app .NET
+#     THƯỜNG cần đúng 4.6.1/4.8.1. verified_on_host: NO cho cả hai.
+DOTNET_VERB_ALLOWLIST="dotnet20 dotnet20sp1 dotnet20sp2 dotnet30 dotnet30sp1 dotnet35 dotnet35sp1 dotnet40 dotnet45 dotnet452 dotnet46 dotnet461 dotnet462 dotnet471 dotnet472 dotnet48 dotnet481 dotnet20sdk dotnetdesktop6 dotnetdesktop7 dotnetdesktop8 dotnet6 dotnet7 dotnet8 dotnet_verifier"
 
 dotnet_verb_is_allowed() {
   local needle="$1" v

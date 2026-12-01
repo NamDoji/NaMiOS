@@ -34,6 +34,20 @@
   chuẩn bị .NET trong `nRun`. **Mọi dòng vẫn `specified` / "chưa kiểm chứng",
   `verified_on_host: NO`, KHÔNG verdict nào thành `ready`.** "Chuẩn bị .NET
   thành công" KHÔNG đồng nghĩa app .NET chạy được.
+- **Mở rộng 2026-12-01 (đợt prep-recipe app VN/Windows hay dùng — T6 Wine/Dev):**
+  thêm **§3.5** — bảng *công thức chuẩn bị (prep recipe)* cho các app VN/Windows
+  phổ biến **CHƯA có hàng riêng** ở §2/§3.1 (UltraViewer, TeamViewer/AnyDesk/
+  RustDesk, EVKey, phần mềm kế toán VN ngoài MISA như Fast/Bravo/AccNet, IDM,
+  Foxit/Acrobat theo tên, AutoCAD/CAD, file `.exe` nhỏ/portable) + dòng tra
+  nhanh prep-recipe cho các app ĐÃ có hàng (HTKK/UniKey/MISA/PDF/Notepad++).
+  Thêm **§5.1** — "Cách báo cáo app Windows đã thử" (trỏ form cộng đồng có sẵn
+  `.github/ISSUE_TEMPLATE/compatibility_report.yml` + `docs/community/
+  COMPATIBILITY-CONTRIBUTION.md`). Mở rộng allowlist `prepare-dotnet` của
+  `namios-wine-capsule` thêm hai verb .NET Framework CÓ THẬT trong winetricks
+  (`dotnet461`, `dotnet481`) — vẫn **opt-in, Mono-first, không tự chạy**.
+  **Mọi dòng mới VẪN `specified` / "chưa kiểm chứng trên host",
+  `verified_on_host: NO`, KHÔNG verdict nào thành `ready`. KHÔNG nói "chạy
+  mọi phần mềm Windows".**
 - **Phạm vi:** lớp thân thiện U13-10 ("Chạy phần mềm Windows",
   `usr/local/bin/namios-windows-app`) — tài liệu này là phần CÒN THIẾU mà
   `ADR-0015`/`COMPAT-ROUTING.md`/`WINE-CAPSULE.md` CHƯA có: một ma trận **cụ
@@ -247,6 +261,49 @@ nên **"luôn đáp ứng được yêu cầu"** — tức tự chuẩn bị run
 > hoặc `winetricks dotnet48` báo mã 0) **tuyệt đối KHÔNG** được tự nâng verdict
 > lên `ready`. NaMiOS **không** tuyên bố "chạy mọi app .NET/Windows".
 
+### 3.5 Prep-recipe nhanh cho app VN/Windows hay dùng (công thức chuẩn bị)
+
+Đây là bảng **"cầm tay chỉ việc"** cho người dùng/pilot: với mỗi app VN/Windows
+hay gặp, ghi **loại runtime cần**, **công thức chuẩn bị (prep recipe)** cụ thể
+(dùng template/preset nào, verb nào, cờ nào), **nhãn kỳ vọng §1.1** và **trạng
+thái**. **Mọi dòng dưới đây là "chưa kiểm chứng trên host" (`verified_on_host:
+NO`) — KHÔNG dòng nào là verdict `ready`; cột "Nhãn kỳ vọng" chỉ để quyết định
+có đáng thử không, KHÔNG được tự nâng thành verdict chính thức (§1 quy tắc bắt
+buộc).** Ưu tiên tuyến RẺ HƠN trước (`native → web → … → wine`, ADR-0015): nếu
+cột prep-recipe nói "native/web" thì **đừng mở Wine**.
+
+| App VN/Windows (chưa có hàng riêng) | Loại runtime cần | Prep recipe (cách chuẩn bị cụ thể) | Nhãn kỳ vọng §1.1 | Trạng thái |
+| --- | --- | --- | --- | --- |
+| **UltraViewer** (hỗ trợ/điều khiển từ xa — rất phổ biến ở SME VN) | Win32 + .NET Framework + **mạng** (không có bản Linux) | **Ưu tiên native/web:** dùng RustDesk/AnyDesk/TeamViewer bản Linux (xem dòng dưới). Nếu buộc dùng UltraViewer: `generic-installer-template.json` (prefix sạch), thử Wine-Mono trước (route mono); BẮT BUỘC **bật `--network` (opt-in, công bố ngoại lệ SEC-004)**. Điều khiển từ xa thật cần đầu kia online để kiểm. | `wine-partial` → `unknown` (chưa rõ điều khiển/clipboard/truyền file có chạy) | chưa kiểm chứng trên host |
+| **TeamViewer / AnyDesk / RustDesk** (điều khiển từ xa có bản Linux) | Native Linux (KHÔNG cần Wine) | Cài **bản Linux chính thức** của hãng (TeamViewer .deb, AnyDesk .deb, RustDesk) — đừng chạy bản `.exe` Windows qua Wine. | `works-native` | chưa kiểm chứng trên host |
+| **EVKey** (gõ tiếng Việt, thay UniKey) | Native IME (KHÔNG cần Wine) | Như UniKey (§3.1): dùng **IME native** `ibus-bamboo`/`ibus-unikey` toàn hệ; chạy `evkey.exe` trong Wine chỉ gõ được trong app của chính prefix đó, vô nghĩa. | `works-native` | chưa kiểm chứng trên host |
+| **Phần mềm kế toán VN khác MISA** (Fast Accounting, Bravo, AccNet, Effect, SAS INNOVA…) | .NET Framework (client) + **thường kèm CSDL (SQL Server/MSSQL)** + có thể in nghiệp vụ/USB-token | `dotnet-app-template.json` (mono-first) cho RIÊNG client, chạy với **dữ liệu GIẢ** để xem GUI mở tới đâu (APP-MIS-005). **CSDL SQL Server KHÔNG có đường Wine** → cần máy/VM Windows riêng (APP-MIS-002), như MISA SME §2. **CHƯA khảo sát per-vendor** — không suy đoán tên bản/phiên bản cụ thể. | `wine-partial` (chỉ GUI/dữ liệu giả) → `blocked` (workflow đầy đủ cần SQL Server/in/ký) | chưa kiểm chứng trên host |
+| **IDM — Internet Download Manager** (`.exe`) | Win32 + tích hợp bắt link trình duyệt (BHO/extension Windows) | **Ưu tiên native:** uGet/aria2/`wget` tải tốt trên Linux. Nếu vẫn muốn IDM: `generic-installer-template.json` — nhưng **tích hợp bắt-link với Firefox Linux KHÔNG hoạt động** (extension Windows không bơm ra Firefox native). | `works-native` (uGet/aria2) → `wine-partial` (IDM thiếu tích hợp trình duyệt) | chưa kiểm chứng trên host |
+| **Foxit Reader / Adobe Acrobat** (bản Windows, theo tên) | Win32/.NET (đọc PDF) | **Ưu tiên native:** Okular/Firefox đọc PDF (§3.1). Chỉ khi cần tính năng RIÊNG (điền form phức tạp, ký PDF theo chuẩn, so sánh bản) mới cân nhắc Wine: `generic-installer-template.json`, thêm phụ thuộc theo lỗi thật; ký số PDF bằng USB-token thì xem mục ký số §2 (`blocked`). | `works-native` (đọc/in thường) → `wine-partial`/`unknown` (tính năng riêng) | chưa kiểm chứng trên host |
+| **AutoCAD / phần mềm CAD kỹ thuật** (bản Windows) | Nặng: DirectX/OpenGL + licensing online + (bản mới) .NET | **Ưu tiên native:** FreeCAD/LibreCAD/QCAD (hoặc BricsCAD có bản Linux). Bản mới AutoCAD licensing online + đồ hoạ nặng → Wine nhiều khả năng vỡ; cần tiền-kiểm Vulkan (§3.2) nếu thử `directx-game-dxvk-template.json`-kiểu. | `wine-broken` → `blocked` (bản mới licensing/đồ hoạ) | chưa kiểm chứng trên host |
+| **File `.exe` nhỏ / portable không rõ phụ thuộc** | Win32 thuần (có thể cần VC++ runtime `vcrun` hoặc .NET) | `generic-installer-template.json` — **prefix sạch, verbs rỗng**; chạy thử, chỉ thêm phụ thuộc TỪNG BƯỚC theo **thông điệp lỗi thật**. Nếu lỗi thiếu .NET → chuyển `dotnet-app-template.json` (Wine-Mono trước). Nếu lỗi thiếu VC++ runtime (`vcrun…`) → đi lối "thư viện phổ biến" opt-in của `nRun` (`recommended-winetricks-verbs.txt`), KHÔNG cài bừa "cho chắc". | `wine-good` (nếu Win32 nhẹ, không in/USB/DB) | chưa kiểm chứng trên host |
+
+**Tra nhanh prep-recipe cho app ĐÃ có hàng riêng** (đừng lặp lại — xem hàng gốc
+để biết lý do đầy đủ):
+
+| App | Hàng gốc | Prep recipe một dòng |
+| --- | --- | --- |
+| **HTKK** (lập/xuất tờ khai) | §2 + §3.3 | Preset `app-presets/htkk.json` (route `mono` trước → `wine+dotnet-framework` qua `dotnet35sp1`); phần ký/nộp KHÔNG qua Wine (web/ký-số-từ-xa). |
+| **UniKey** | §3.1 | **native** IME `ibus-bamboo`/`ibus-unikey` — KHÔNG Wine. |
+| **MISA SME** | §2 | Client: `dotnet-app-template.json` (mono-first) + dữ liệu GIẢ; SQL Server cần VM Windows (APP-MIS-002). AMIS = web. |
+| **PDF (Foxit/Adobe đọc)** | §3.1 | **native** Okular/Firefox — KHÔNG Wine. |
+| **Notepad++ + tiện ích Win32 nhỏ** | §3.1 | `docs/compat/recipes/notepadplusplus-template.json` (Win32 nhẹ) — app "thử đầu tiên" để xác nhận chuỗi capsule. |
+
+**Verb .NET trong `prepare-dotnet` (opt-in, Mono-first):** allowlist của
+`namios-wine-capsule prepare-dotnet --framework <verb>` gồm các bản .NET
+Framework/.NET CÓ THẬT trong winetricks — nay thêm `dotnet461` và `dotnet481`
+(.NET Framework 4.6.1 / 4.8.1). **Có trong allowlist KHÔNG nghĩa là sẽ tự cài:**
+công cụ chỉ cài khi người dùng gọi tường minh `--framework`, luôn **thử
+Wine-Mono trước** (ADR-0015). Xem danh sách đầy đủ bằng `prepare-dotnet
+--list-frameworks`. VC++ runtime (`vcrun2015`/`vcrun2019`…) KHÔNG nằm trong
+allowlist .NET này — nó thuộc lối "thư viện phổ biến" opt-in của `nRun`
+(`recommended-winetricks-verbs.txt`), hỏi trước khi cài, cũng không tự chạy.
+
 ## 4. Những gì CHẮC CHẮN không claim ở bản alpha (nhắc lại từ ADR-0015, không lặp lại tranh luận)
 
 - Ký số **USB token** qua app Windows chạy trên Wine → `blocked` mặc định.
@@ -281,6 +338,28 @@ nên **"luôn đáp ứng được yêu cầu"** — tức tự chuẩn bị run
    `COMPAT-ROUTING.md` §4 — không bao giờ tự nâng vì "mở được"/"cài xong"/
    "test trong máy ảo".
 
+### 5.1 Cách báo cáo app Windows đã thử (form cộng đồng — để pilot ghi nhận)
+
+Khi pilot/người dùng đã thử một app Windows (chạy được, chạy một phần, hay
+không chạy), **hãy ghi nhận lại** để cộng đồng và lab NaMiOS có test case thật
+— đây là đóng góp quý nhất. Đã có sẵn **form báo cáo tương thích**, KHÔNG cần
+tạo mới:
+
+- **Form issue (khuyến nghị):** `.github/ISSUE_TEMPLATE/compatibility_report.yml`
+  — mở issue trên GitHub, chọn mẫu *"🧩 Báo cáo tương thích / Compatibility
+  report"*. Form hỏi đúng những gì cần: **app + phiên bản CHÍNH XÁC**, mode đã
+  thử (native/web/Wine/VM), **kết quả so với Windows**, **workflow đo được**
+  (KHÔNG chỉ "mở được"), môi trường (bản NaMiOS/Wine/máy in/USB token), và log
+  **đã che nhạy cảm**. Issue tự gắn nhãn `community-unverified`.
+- **Hướng dẫn đầy đủ:** `docs/community/COMPATIBILITY-CONTRIBUTION.md`.
+
+**Trung thực (bắt buộc, khớp chính form):** báo cáo cộng đồng được ghi là
+**"CHƯA kiểm chứng"** — nó **gợi ý test case**, **KHÔNG** tự thành "đã chứng
+nhận/`ready`". Chứng nhận chỉ đến từ lab NaMiOS + bằng chứng tool +
+`qa_independent` ký (COMPAT-ROUTING §4). **ĐỪNG gửi** dữ liệu kế toán/khách
+hàng thật, PIN/khóa ký số, thông tin cá nhân — che hết trước khi gửi. Lỗ hổng
+bảo mật thì KHÔNG mở issue công khai (xem `config.yml` → `docs/SECURITY.md`).
+
 ## 6. Nguồn
 
 - `docs/adr/ADR-0015-dotnet-windows-compat-strategy.md` — chiến lược tuyến,
@@ -290,7 +369,14 @@ nên **"luôn đáp ứng được yêu cầu"** — tức tự chuẩn bị run
 - `distro/.../usr/local/bin/namios-wine-capsule` — runner cách ly; nay có
   `prepare-dotnet <app-id> [--framework <verb>] [--list-frameworks]` (báo trạng
   thái Wine-Mono + opt-in cài .NET Framework thật của Microsoft qua winetricks,
-  theo-app) và tự báo trạng thái .NET khi `create`. Là cơ sở cho §3.4.
+  theo-app) và tự báo trạng thái .NET khi `create`. Là cơ sở cho §3.4/§3.5.
+  Allowlist `prepare-dotnet` nay gồm thêm `dotnet461`/`dotnet481` (.NET
+  Framework 4.6.1/4.8.1, verb winetricks CÓ THẬT) — vẫn opt-in, Mono-first,
+  không tự chạy; `verified_on_host: NO`.
+- `.github/ISSUE_TEMPLATE/compatibility_report.yml` + `docs/community/
+  COMPATIBILITY-CONTRIBUTION.md` — form báo cáo tương thích cộng đồng (nhãn
+  `community-unverified`) dùng ở §5.1; `.github/ISSUE_TEMPLATE/config.yml` trỏ
+  lỗ hổng bảo mật sang `docs/SECURITY.md` (KHÔNG mở issue công khai).
 - `distro/.../package-lists/0660-dotnet-compat.list.chroot` §(C.1) — ghi chú
   trung thực về wine-mono: ứng viên tên gói ĐỂ COMMENT chờ `apt-cache show`
   xác minh trên trixie (chưa bịa tên), + 3 đường trung thực nếu trixie không
