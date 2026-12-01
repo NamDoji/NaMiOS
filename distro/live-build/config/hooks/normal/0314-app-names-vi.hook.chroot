@@ -1,0 +1,83 @@
+#!/bin/sh
+# NaMiOS — them Name[vi]/GenericName[vi]/Comment[vi] cho app CAI SAN con THIEU
+# nhan tieng Viet trong menu Bat dau (muc "chat Viet": desktop quen tay tieng
+# Viet). CO CHU DICH + PHAM VI HEP — xem doi chieu duoi (quy tac "chi them [vi]
+# o app CHUA co", KHONG trung app da Viet hoa).
+#
+# === DOI CHIEU TRANH TRUNG (da soi cac hook da co cung thu muc) ===
+#   - 0130-desktop-names-vi : tao ban SHADOW /usr/local/share/applications (thang
+#     /usr/share theo XDG_DATA_DIRS) them GenericName[vi]/Comment[vi] (+Name[vi]
+#     cho discover, plasma-systemmonitor). => KHONG dung lai cac app do: konsole,
+#     dolphin, spectacle, discover, plasma-systemmonitor, kcalc, ark, kinfocenter.
+#     (Them Name[vi] vao /usr/share cho chung se bi ban shadow che -> vo ich.)
+#   - 0454-namios-apps-rebrand : da dat Name=/Name[vi]/Comment[vi] o CA /usr/share
+#     LAN /usr/local/share cho dolphin("Tep")/kate("Soan thao")/gwenview("Anh")/
+#     ark("Nen")/spectacle("Chup man hinh")/kcalc("May tinh")/konsole("Dong lenh")/
+#     discover("Cua hang ung dung")/firefox("Trinh duyet web")... Hook 0454 CHAY
+#     SAU hook nay (0314 < 0454) nen MOI Name[vi] hook nay ghi cho nhung app do
+#     deu bi 0454 GHI DE -> tuyet doi khong dung lai (vua trung vua vo hieu).
+#   - 0453 Okular -> Name[vi]="PDF" ; 0455 VLC -> Name[vi]="Nhac & Video" ;
+#     0450 LibreOffice ; 0452 Thunderbird ; 0312 KDE Connect -> deu da co Name[vi].
+#   - Elisa/Haruna/mpv/KSystemLog/KWrite: KHONG co trong package-lists -> KHONG
+#     cai -> BO (khong tao Name[vi] cho .desktop khong ton tai).
+#
+# => CON LAI app CAI SAN (qua task-kde-desktop) co muc menu rieng MA chua bat ky
+#    hook nao Viet hoa ten VA khong bi 0130 shadow / 0454 ghi de: System Settings
+#    (file .desktop ung dung, KHAC voi cac muc systemsettings/categories/* ma 0130
+#    xu ly). Day la pham vi DUY NHAT con lai cho hook nay.
+#
+# === CO CHE (hoc tu 0312-kdeconnect-vi) ===
+# Chen "KEY[vi]=..." NGAY SAU dong "KEY=..." dau tien (nhom [Desktop Entry]) bang
+# sed chen-ca-dong: 0,/^KEY=.*/s//&\nKEY[vi]=.../  — GIU nguyen Exec/Icon/MimeType/
+# Categories va moi khoa khac. FAIL-SAFE: chi sua file TON TAI + khoa dich CHUA co
+# + khoa NEO goc (KEY=) co san. Idempotent (grep guard). Khac pattern -> bo qua.
+# Gia tri tieng Viet KHONG chua ky tu / & \ (de khong vo lenh sed). Luon exit 0 de
+# khong chan `lb build`.
+#
+# verified_on_host: NO — chua chay qua `lb build`/boot that. Can xac minh tren ISO:
+#   (a) ten file .desktop that cua System Settings trong trixie (du doan chinh
+#       systemsettings.desktop; da do them org.kde.systemsettings.desktop va
+#       systemsettings5.desktop phong ten khac theo version dong goi);
+#   (b) ban goi co the DA co Name[vi] upstream (KDE dich "Thiet lap he thong") ->
+#       khi do grep guard BO QUA, KHONG ghi de — dung chu dich "chi lap cho".
+#
+# AN TOAN (CLAUDE.md): KHONG curl|bash; KHONG eval; KHONG tai noi dung tu xa; chi
+# sed tai cho tren .desktop tinh da co trong /usr/share/applications.
+set -u
+
+APPS=/usr/share/applications
+n_add=0
+
+# add_vi FILE KEY VALUE — chen "KEY[vi]=VALUE" ngay sau dong "KEY=" dau tien NEU
+# KEY[vi] chua co VA KEY= co. VALUE khong duoc chua / & \ (nguoi soan dam bao).
+add_vi() {
+    f=$1; key=$2; val=$3
+    [ -f "$f" ] || return 0
+    # Da co KEY[vi]= -> idempotent, khong dung (tranh trung app da Viet hoa).
+    grep -q "^${key}\[vi\]=" "$f" 2>/dev/null && return 0
+    # Khong co dong neo KEY= -> khong co cho chen an toan -> bo qua.
+    grep -q "^${key}=" "$f" 2>/dev/null || return 0
+    if sed -i "0,/^${key}=.*/s//&\n${key}[vi]=${val}/" "$f" 2>/dev/null; then
+        echo "namios-hook 0314: + ${key}[vi] vao $(basename "$f") = ${val}"
+        n_add=$((n_add + 1))
+    else
+        echo "namios-hook 0314: CANH BAO sed loi tren $f (key=${key}) — bo qua, khong abort build" >&2
+    fi
+}
+
+# --- System Settings (KDE, GPL/LGPL) — Trung tam cai dat may tinh -----------
+# Ten file .desktop doi theo version dong goi -> do nhieu ung vien, file nao
+# khong ton tai thi add_vi tu bo qua (fail-safe). Doi tat ca ban ton tai.
+for f in \
+    "$APPS/systemsettings.desktop" \
+    "$APPS/org.kde.systemsettings.desktop" \
+    "$APPS/systemsettings5.desktop"
+do
+    [ -f "$f" ] || continue
+    add_vi "$f" Name        "Cài đặt hệ thống"
+    add_vi "$f" GenericName "Cấu hình máy tính"
+    add_vi "$f" Comment     "Tùy chỉnh giao diện, âm thanh, mạng, màn hình, người dùng và phần cứng"
+done
+
+echo "namios-hook 0314: Viet hoa ten app cai san con thieu — da them ${n_add} khoa [vi] (verified_on_host: NO)"
+exit 0
