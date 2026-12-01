@@ -1,7 +1,7 @@
 {
   "version": 1,
   "source_note_vi": "Kho TÁC VỤ DESKTOP đã kiểm duyệt cho Trợ lý NaMiOS — mỗi entry là một việc người dùng hay hỏi 'làm sao để…' trên máy (đổi giao diện, kết nối Wi-Fi, đổi mật khẩu…) kèm hướng dẫn ngắn + MỘT nút bấm mở ĐÚNG trang cài đặt/công cụ để làm việc đó. Cùng nguyên tắc CHỐNG BỊA với software_catalog.json/driver_catalog.json: Trợ lý CHỈ được chạy đúng 'exec' (argv TĨNH) có trong file này — KHÔNG BAO GIỜ để mô hình AI tự chế ra một lệnh. Thêm tác vụ mới: nối vào mảng 'tasks', mỗi entry PHẢI có action.exec là argv array KHÔNG rỗng và action.kind ∈ {settings, app, script}. 'exec' phải là lệnh THẬT trên NaMiOS (Plasma 6.3 / KDE): kcmshell6 kcm_* cho trang cài đặt, hoặc đường dẫn tuyệt đối tới công cụ NaMi đã có. Mọi phần tử argv là TĨNH — văn bản người dùng gõ KHÔNG BAO GIỜ chảy vào exec (xem engine/task_catalog.py).",
-  "verify_note_vi": "CẦN KIỂM CHỨNG TRÊN MÁY THẬT (Plasma 6.3) vài id sau — nếu sai, sửa đúng id của bản phát hành đang dùng: (1) 'fcitx5-configtool' (bộ gõ) phụ thuộc gói fcitx5-configtool có được cài không; (2) 'kcm_keys' (phím tắt toàn cục) — Plasma 6 có thể dùng id khác; (3) 'kcm_kwin_effects' (hiệu ứng desktop); (4) 'kcm_autostart' (khởi động cùng hệ thống). LƯU Ý: KHÔNG dùng 'kcm_wallpaper' vì Plasma 6 KHÔNG có KCM hình nền độc lập (hình nền cấu hình qua containment/chuột-phải-desktop) — tác vụ 'wallpaper' dùng Bảng điều khiển Cá nhân hoá của NaMi (đã xác minh có thật trong engine/related_tools.py) làm điểm vào an toàn. Các kcm còn lại là module chuẩn của Plasma 6.",
+  "verify_note_vi": "CẦN KIỂM CHỨNG TRÊN MÁY THẬT (Plasma 6.3) vài id sau — nếu sai, sửa đúng id của bản phát hành đang dùng: (1) 'fcitx5-configtool' (bộ gõ) phụ thuộc gói fcitx5-configtool có được cài không; (2) 'kcm_keys' (phím tắt toàn cục) — Plasma 6 có thể dùng id khác; (3) 'kcm_kwin_effects' (hiệu ứng desktop); (4) 'kcm_autostart' (khởi động cùng hệ thống); (5) 'kcm_fontinst' (Quản lý/cài phông chữ — tác vụ 'fontmanage', KHÁC 'kcm_fonts' của tác vụ đổi cỡ chữ) có thể mang id khác tuỳ bản Plasma 6 — nhưng đi qua wrapper namios-open-setting fail-safe nên nếu lệch id vẫn mở về Cài đặt chính, không chết nút. LƯU Ý: KHÔNG dùng 'kcm_wallpaper' vì Plasma 6 KHÔNG có KCM hình nền độc lập (hình nền cấu hình qua containment/chuột-phải-desktop) — tác vụ 'wallpaper' dùng Bảng điều khiển Cá nhân hoá của NaMi (đã xác minh có thật trong engine/related_tools.py) làm điểm vào an toàn. Các kcm còn lại là module chuẩn của Plasma 6.",
   "tasks": [
     {
       "id": "appearance",
@@ -728,6 +728,13 @@
         "không làm phiền",
         "khong lam phien",
         "do not disturb",
+        "chế độ tập trung",
+        "che do tap trung",
+        "tập trung làm việc",
+        "tap trung lam viec",
+        "không bị làm phiền",
+        "khong bi lam phien",
+        "focus",
         "ẩn thông báo",
         "an thong bao",
         "bật thông báo",
@@ -1055,6 +1062,86 @@
           "/usr/bin/namios-dondep"
         ],
         "kind": "script"
+      }
+    },
+    {
+      "id": "fontmanage",
+      "title_vi": "Quản lý / Cài đặt phông chữ (font)",
+      "keywords": [
+        "cài font",
+        "cai font",
+        "cài đặt font",
+        "cai dat font",
+        "cài phông chữ",
+        "cai phong chu",
+        "cài đặt phông chữ",
+        "cai dat phong chu",
+        "quản lý phông chữ",
+        "quan ly phong chu",
+        "quản lý font",
+        "quan ly font",
+        "thêm phông chữ",
+        "them phong chu",
+        "thêm font",
+        "them font",
+        "font mới",
+        "font moi",
+        "gỡ font",
+        "go font",
+        "xem phông chữ có sẵn",
+        "xem phong chu co san"
+      ],
+      "steps_vi": [
+        "Mở Cài đặt → Quản lý Phông chữ.",
+        "Bấm 'Thêm…' rồi chọn tệp phông (.ttf/.otf) để cài.",
+        "Tại đây có thể xem trước hoặc gỡ phông không dùng (khác với đổi cỡ chữ hệ thống)."
+      ],
+      "action": {
+        "label_vi": "Mở Quản lý Phông chữ",
+        "exec": [
+          "/usr/local/bin/namios-open-setting",
+          "kcm_fontinst"
+        ],
+        "kind": "settings"
+      }
+    },
+    {
+      "id": "projector",
+      "title_vi": "Kết nối máy chiếu / xuất hình ra ngoài",
+      "keywords": [
+        "máy chiếu",
+        "may chieu",
+        "kết nối máy chiếu",
+        "ket noi may chieu",
+        "projector",
+        "trình chiếu",
+        "trinh chieu",
+        "chiếu slide",
+        "chieu slide",
+        "xuất hình",
+        "xuat hinh",
+        "xuất hình ra máy chiếu",
+        "xuat hinh ra may chieu",
+        "chiếu lên màn hình lớn",
+        "chieu len man hinh lon",
+        "kết nối tivi",
+        "ket noi tivi",
+        "xuất hình ra tivi",
+        "xuat hinh ra tivi"
+      ],
+      "steps_vi": [
+        "Cắm cáp HDMI/VGA từ máy chiếu (hoặc TV) vào máy tính.",
+        "Mở Cài đặt → Hiển thị & Màn hình.",
+        "Chọn chế độ: 'Nhân bản' (chiếu giống hệt) hoặc 'Mở rộng', rồi bấm Áp dụng.",
+        "Mẹo nhanh: nhấn phím Super+P để đổi nhanh chế độ trình chiếu."
+      ],
+      "action": {
+        "label_vi": "Mở Hiển thị & Màn hình",
+        "exec": [
+          "/usr/local/bin/namios-open-setting",
+          "kcm_kscreen"
+        ],
+        "kind": "settings"
       }
     }
   ]
