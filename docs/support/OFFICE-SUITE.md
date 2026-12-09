@@ -135,9 +135,33 @@ nhiều `.desktop` cùng khai một MIME) — lớp "khoá chắc" thêm vào, k
   một phần định dạng/tuỳ chọn khi round-trip (mở → lưu lại) — kế thừa từ
   `OFFICE-COMPAT.md`, áp dụng chung cho tài liệu nhúng biểu đồ/bảng Excel
   trong Writer/Impress.
-- **Font & layout drift**: thiếu font Microsoft (Calibri, Cambria, Segoe UI…)
-  → thay font hệ thống → lệch dòng/ngắt trang/khung văn bản nhẹ, rõ nhất ở
-  slide trình chiếu trình bày dày chữ.
+- **Font & layout drift (TC-03 — mở/sửa .docx/.xlsx/.pptx giữ định dạng)**:
+  thiếu font Microsoft (Calibri, Cambria, Arial, Times New Roman, Courier New,
+  Segoe UI…) → thay font hệ thống → có thể lệch dòng/ngắt trang/khung văn bản.
+  **Giảm nhẹ:** NaMiOS cài sẵn **3 bộ font TƯƠNG THÍCH METRIC** (cùng chiều rộng
+  ký tự → cùng điểm ngắt dòng/trang/phân trang) trong
+  `package-lists/0300-fonts.list.chroot`:
+  - `fonts-crosextra-carlito` → thay **Calibri** (font mặc định MS Office),
+  - `fonts-crosextra-caladea` → thay **Cambria**,
+  - `fonts-liberation2` → thay **Arial / Times New Roman / Courier New**.
+
+  Nhờ đó tài liệu .docx/.xlsx/.pptx soạn bằng các họ font này giữ gần đúng bố
+  cục dù máy KHÔNG có font Microsoft thật (đây là đòn bẩy lớn nhất cho TC-03).
+  Việc THAY font diễn ra TỰ ĐỘNG hai lớp, KHÔNG cần cấu hình tay:
+  (1) LibreOffice có sẵn bảng ánh xạ metric khi font tồn tại; (2) fontconfig của
+  Debian bật sẵn `/etc/fonts/conf.d/30-metric-aliases.conf` (thuộc gói
+  `fontconfig-config`) — ánh xạ CÙNG các cặp trên cho **mọi** ứng dụng (kể cả
+  ngoài LibreOffice). Vì đã có hai lớp này, NaMiOS **cố ý KHÔNG** ship thêm file
+  alias fontconfig riêng (Calibri→Carlito, Cambria→Caladea) ở
+  `etc/fonts/conf.d/` — sẽ TRÙNG LẶP vô ích với `30-metric-aliases.conf` của
+  Debian; thêm nữa trên môi trường build này `xmllint` không có để kiểm tra XML,
+  nên tránh ship XML tay có nguy cơ hỏng. (Font OFL `fonts-inter` chỉ là alias
+  `sans-serif` chung ở `99-namios-rendering.conf`, KHÔNG phải metric-map cho
+  Office.)
+  **Vẫn còn drift ở:** Segoe UI (chưa có font metric mở tương đương → rơi về
+  Inter/Noto), tài liệu dùng font MS khác ngoài 5 họ trên, và slide/khung cố
+  định dày chữ. Font metric NÂNG CAO chứ KHÔNG bảo đảm khớp 100%:
+  `verified_on_host: NO` — tài liệu phức tạp vẫn phải mở thử thật (mục 5).
 
 ---
 
