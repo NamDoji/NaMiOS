@@ -1,0 +1,184 @@
+#!/bin/bash
+# NaMiOS — Bó sẵn Wine-Mono để chạy app .NET OFFLINE (U13-09/10, bổ sung cho
+# 0660-dotnet-compat.list.chroot §(C.1) "Wine-Mono trong prefix").
+#
+# VẤN ĐỀ THẬT (boot-test host, BUG-03/TC-12 + WINE-01): app .NET (KeePass 2.62,
+# HTKK) báo "Wine Mono is not installed" vì ảnh NaMiOS KHÔNG có sẵn addon
+# wine-mono và không có mạng lúc tạo prefix → MỌI app .NET hỏng. Wine tự dò
+# file cài Wine-Mono (.msi) trong một thư mục "mono/" dưới data-dir của Wine
+# (vd /usr/share/wine/mono) và tự cài OFFLINE nếu thấy. Hook này đặt sẵn đúng
+# file đó vào /usr/share/wine/mono/ để .NET chạy được KHÔNG cần Internet.
+#
+# NGUỒN + BẢN QUYỀN (trung thực, khớp Nguyên tắc Sprint mục 4 "không bịa URL"):
+#   - Wine-Mono là phần mềm TỰ DO (giấy phép MIT, nguồn mở) do chính dự án Wine
+#     phát hành — ĐƯỢC phân phối lại. Ta KHÔNG commit binary vào repo; hook TẢI
+#     lúc BUILD từ mirror CHÍNH THỨC dl.winehq.org (build host có mạng), giống
+#     cách Wine tự tải, rồi đặt vào ảnh để dùng offline về sau.
+#   - URL + tên file theo đúng quy ước mirror winehq đã kiểm:
+#       https://dl.winehq.org/wine/wine-mono/<ver>/wine-mono-<ver>-x86.msi
+#     (một file -x86.msi DUY NHẤT phục vụ CẢ prefix win32 lẫn win64).
+#
+# CÁCH DERIVE PHIÊN BẢN (KHÔNG hardcode — tránh lệch với wine trên trixie):
+#   Wine nhúng SẴN tên file nó mong đợi vào appwiz.cpl (chuỗi hằng
+#   "wine-mono-<ver>-x86.msi", do macro MONO_VERSION ghép lúc biên dịch). Ta
+#   trích đúng chuỗi đó bằng grep -a / strings từ appwiz.cpl của wine ĐÃ CÀI →
+#   version luôn khớp bản wine thật trên máy build. Nếu KHÔNG trích được →
+#   BỎ QUA an toàn (không đoán version).
+#
+# FAIL-SAFE (bắt buộc — KHÔNG được làm vỡ `lb build`):
+#   - KHÔNG `set -e`. Mọi bước có thể lỗi đều được bọc; hook LUÔN `exit 0`.
+#   - Thiếu wine / không trích được version / offline / tải lỗi / file không
+#     hợp lệ  →  LOG rõ rồi BỎ QUA. Khi bỏ qua, .NET vẫn còn 2 đường trung
+#     thực đã có: (1) Wine tự tải Mono lần đầu nếu có mạng; (2) prepare-dotnet
+#     --mono / --framework. Hook này chỉ làm tốt hơn (offline), không bắt buộc.
+#   - Idempotent: nếu file .msi đích đã có thì thôi (không tải lại).
+#
+# AN TOÀN: argv tĩnh, KHÔNG curl|bash/eval. Version được validate regex
+# (^[0-9]+(\.[0-9]+)+$) TRƯỚC khi ghép URL. File tải xong được kiểm magic OLE2
+# (.msi là OLE compound file: D0 CF 11 E0 A1 B1 1A E1) + kích thước tối thiểu
+# để từ chối trang lỗi HTML; chỉ move vào đích khi hợp lệ.
+#
+# verified_on_host: NO — chưa chạy trên build host Debian 13 trixie thật có
+# wine. PHẢI kiểm trên host: (a) appwiz.cpl có ở đường dò + grep ra version;
+# (b) tải được .msi; (c) app .NET trong capsule tự nạp Mono offline.
+
+set -u
+
+MONO_DIR="/usr/share/wine/mono"
+LOGTAG="namios-hook 0661"
+INFO_FILE="$MONO_DIR/NAMIOS-WINE-MONO-BUNDLE.txt"
+
+log() { printf '%s: %s\n' "$LOGTAG" "$*"; }
+
+# -- B1: cần có wine mới có nghĩa đặt addon của wine --------------------------
+if ! command -v wine >/dev/null 2>&1; then
+  log "BỎ QUA — không thấy 'wine' trong chroot (gói wine thuộc 0660-dotnet-compat.list.chroot). Không có wine thì không cần bó Wine-Mono. (verified_on_host: NO)"
+  exit 0
+fi
+
+# -- B2: derive "wine-mono-<ver>-x86.msi" từ appwiz.cpl của wine đã cài -------
+# Trích chuỗi hằng đã nhúng; thử strings trước (gọn), rớt về grep -a (luôn có).
+extract_from_file() {
+  local f="$1" hit=""
+  [ -f "$f" ] || return 0
+  if command -v strings >/dev/null 2>&1; then
+    hit="$(strings -- "$f" 2>/dev/null | grep -oE 'wine-mono-[0-9]+(\.[0-9]+)+-x86\.msi' | head -n1)"
+  fi
+  [ -z "$hit" ] && hit="$(grep -aoE 'wine-mono-[0-9]+(\.[0-9]+)+-x86\.msi' -- "$f" 2>/dev/null | head -n1)"
+  [ -n "$hit" ] && printf '%s' "$hit"
+}
+
+MONO_FILE=""
+for cpl in \
+  /usr/lib/wine/i386-windows/appwiz.cpl \
+  /usr/lib/wine/x86_64-windows/appwiz.cpl \
+  /usr/lib/*/wine/i386-windows/appwiz.cpl \
+  /usr/lib/*/wine/x86_64-windows/appwiz.cpl \
+  /opt/wine*/lib/wine/*/appwiz.cpl; do
+  MONO_FILE="$(extract_from_file "$cpl")"
+  [ -n "$MONO_FILE" ] && break
+done
+
+# Rớt-cuối: quét rộng bằng find nếu các đường cố định không khớp layout trixie.
+if [ -z "$MONO_FILE" ]; then
+  while IFS= read -r cpl; do
+    MONO_FILE="$(extract_from_file "$cpl")"
+    [ -n "$MONO_FILE" ] && break
+  done <<EOF
+$(find /usr/lib /usr/lib64 /usr/lib32 /opt -name appwiz.cpl 2>/dev/null)
+EOF
+fi
+
+if [ -z "$MONO_FILE" ]; then
+  log "BỎ QUA — không trích được tên file Wine-Mono từ appwiz.cpl (layout wine khác mong đợi, hoặc thiếu công cụ). KHÔNG đoán version. .NET vẫn dùng được đường online/prepare-dotnet. (verified_on_host: NO)"
+  exit 0
+fi
+
+# -- B3: tách + validate version ---------------------------------------------
+MONO_VER="${MONO_FILE#wine-mono-}"
+MONO_VER="${MONO_VER%-x86.msi}"
+if ! printf '%s' "$MONO_VER" | grep -qE '^[0-9]+(\.[0-9]+)+$'; then
+  log "BỎ QUA — version trích ra không hợp lệ ('$MONO_VER'); từ chối ghép URL để an toàn. (verified_on_host: NO)"
+  exit 0
+fi
+MONO_URL="https://dl.winehq.org/wine/wine-mono/${MONO_VER}/${MONO_FILE}"
+DEST="$MONO_DIR/$MONO_FILE"
+
+log "Wine mong đợi Wine-Mono version=$MONO_VER (file=$MONO_FILE)."
+
+# -- B4: idempotent — nếu đích đã có thì thôi ---------------------------------
+mkdir -p -- "$MONO_DIR" 2>/dev/null || {
+  log "BỎ QUA — không tạo được thư mục $MONO_DIR (quyền?). (verified_on_host: NO)"
+  exit 0
+}
+if [ -f "$DEST" ]; then
+  log "ĐÃ CÓ sẵn $DEST — không tải lại (idempotent)."
+  exit 0
+fi
+
+# -- B5: tải về file tạm (có timeout) -----------------------------------------
+TMP="$(mktemp "$MONO_DIR/.wine-mono.XXXXXX" 2>/dev/null)" || TMP=""
+if [ -z "$TMP" ]; then
+  log "BỎ QUA — không tạo được file tạm trong $MONO_DIR. (verified_on_host: NO)"
+  exit 0
+fi
+
+dl_rc=1
+if command -v wget >/dev/null 2>&1; then
+  wget --timeout=60 --tries=2 -q -O "$TMP" -- "$MONO_URL" && dl_rc=0 || dl_rc=$?
+elif command -v curl >/dev/null 2>&1; then
+  curl -fsSL --connect-timeout 30 --max-time 600 -o "$TMP" -- "$MONO_URL" && dl_rc=0 || dl_rc=$?
+else
+  log "BỎ QUA — không có wget/curl trong chroot để tải. .NET vẫn dùng được đường online/prepare-dotnet. (verified_on_host: NO)"
+  rm -f -- "$TMP" 2>/dev/null || true
+  exit 0
+fi
+
+if [ "$dl_rc" != 0 ]; then
+  log "BỎ QUA — tải thất bại (mã=$dl_rc) từ $MONO_URL (có thể build offline). Không abort build; .NET vẫn có đường online/prepare-dotnet. (verified_on_host: NO)"
+  rm -f -- "$TMP" 2>/dev/null || true
+  exit 0
+fi
+
+# -- B6: kiểm tính hợp lệ của file (kích thước + magic OLE2) ------------------
+SIZE="$(stat -c %s -- "$TMP" 2>/dev/null || printf 0)"
+if [ "${SIZE:-0}" -lt 1048576 ]; then
+  log "BỎ QUA — file tải về quá nhỏ ($SIZE byte, <1MB) — nhiều khả năng là trang lỗi, KHÔNG phải .msi. Xoá, không đặt vào ảnh. (verified_on_host: NO)"
+  rm -f -- "$TMP" 2>/dev/null || true
+  exit 0
+fi
+
+MAGIC="$(od -An -N8 -tx1 -- "$TMP" 2>/dev/null | tr -d ' \n')"
+if [ "$MAGIC" != "d0cf11e0a1b11ae1" ]; then
+  log "BỎ QUA — magic không phải OLE2/.msi (đọc được: '${MAGIC:-<rỗng>}', cần d0cf11e0a1b11ae1). Xoá, không đặt file lạ vào ảnh. (verified_on_host: NO)"
+  rm -f -- "$TMP" 2>/dev/null || true
+  exit 0
+fi
+
+# -- B7: chốt vào đích + ghi sổ (minh bạch nguồn/hash) ------------------------
+chmod 0644 -- "$TMP" 2>/dev/null || true
+if ! mv -f -- "$TMP" "$DEST" 2>/dev/null; then
+  log "BỎ QUA — không move được file vào $DEST. (verified_on_host: NO)"
+  rm -f -- "$TMP" 2>/dev/null || true
+  exit 0
+fi
+
+SHA="(không tính được)"
+if command -v sha256sum >/dev/null 2>&1; then
+  SHA="$(sha256sum -- "$DEST" 2>/dev/null | awk '{print $1}')"
+fi
+
+{
+  printf 'NaMiOS Wine-Mono offline bundle\n'
+  printf 'version: %s\n' "$MONO_VER"
+  printf 'file: %s\n' "$MONO_FILE"
+  printf 'url: %s\n' "$MONO_URL"
+  printf 'sha256: %s\n' "$SHA"
+  printf 'fetched_at: %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || printf 'unknown')"
+  printf 'license: MIT (Wine-Mono, phân phối lại tự do)\n'
+  printf 'verified_on_host: NO\n'
+  printf 'note: Wine tự cài file nay vao prefix khi app .NET chay (offline). KHONG chung minh app .NET chay dung.\n'
+} > "$INFO_FILE" 2>/dev/null || true
+
+log "ĐÃ bó Wine-Mono offline: $DEST (version=$MONO_VER, sha256=$SHA). Wine sẽ tự cài khi app .NET chạy, KHÔNG cần mạng. (verified_on_host: NO)"
+exit 0

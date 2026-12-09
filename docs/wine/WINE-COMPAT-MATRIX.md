@@ -48,6 +48,39 @@
   **Mọi dòng mới VẪN `specified` / "chưa kiểm chứng trên host",
   `verified_on_host: NO`, KHÔNG verdict nào thành `ready`. KHÔNG nói "chạy
   mọi phần mềm Windows".**
+- **Mở rộng 2026-12-09 (đợt Wine-Mono OFFLINE + sửa theo boot-test host —
+  T6 Wine/Dev):** theo phát hiện boot-test thật (`NaMi_OS_Test_Report`): (a)
+  **BUG-03/TC-12** KeePass 2.62 (.NET Framework 4.0 WinForms) + **WINE-01**
+  HTKK báo *"Wine Mono is not installed"* vì ảnh KHÔNG bó sẵn Wine-Mono; (b)
+  **TC-11** bộ cài Adobe CC 2021 làm chính bước TẠO PREFIX của capsule báo
+  *"Không tạo được môi trường Wine"*. Ba thay đổi (vùng T6 Wine):
+  1. **`namios-wine-capsule create` dựng prefix bền hơn** — chạy `wineboot
+     --init` ĐẦU TIÊN với `WINEDLLOVERRIDES="mscoree,mshtml="` (tắt tạm cầu
+     Mono/Gecko) để prompt/treo cài addon KHÔNG chặn app KHÔNG cần .NET; và
+     coi là thất bại CHỈ khi prefix thật sự chưa khởi tạo (thiếu
+     `system.reg`/`drive_c/windows`), còn mã thoát khác 0 mà prefix đã dựng
+     thì tiếp tục best-effort + cảnh báo (sửa TC-11).
+  2. **Bó Wine-Mono OFFLINE** — hook build mới
+     `distro/.../hooks/normal/0661-wine-mono-bundle.hook.chroot` tự DERIVE
+     version Wine-Mono mà bản `wine` trên máy mong đợi (trích chuỗi hằng
+     `wine-mono-<ver>-x86.msi` nhúng sẵn trong `appwiz.cpl`), rồi TẢI
+     `https://dl.winehq.org/wine/wine-mono/<ver>/wine-mono-<ver>-x86.msi` từ
+     mirror CHÍNH THỨC WineHQ vào `/usr/share/wine/mono/` lúc build (build
+     host có mạng). Fail-safe: thiếu wine/không derive được/offline/tải lỗi →
+     BỎ QUA + log, KHÔNG abort `lb build`. Nhờ đó app .NET tự nạp Mono
+     **offline** khi chạy lần đầu (kể cả trong sandbox bwrap). Wine-Mono là
+     MIT, phân phối lại tự do; KHÔNG commit binary vào repo (tải lúc build).
+  3. **`prepare-dotnet <app-id> --mono`** — nạp Wine-Mono chủ động, ưu tiên
+     bộ cài offline (không mạng), nếu không có thì để Wine tự tải (online);
+     mono-first theo ADR-0015.
+  **TRẠNG THÁI TRUNG THỰC:** KeePass/.NET + HTKK (phần lập tờ khai) nay là
+  **"cần Wine-Mono — ĐÃ bổ sung bó offline, CHỜ KIỂM CHỨNG HOST"** (bó Mono
+  mới chỉ làm .NET *có cơ hội* chạy, CHƯA chứng minh app chạy đúng). **Adobe
+  CC 2021 (Illustrator/InDesign/Photoshop)** = **Known Limitation**: rất
+  khó/không hỗ trợ trên Wine (installer/DRM/đồ hoạ nặng) — khuyến nghị THAY
+  THẾ: **GIMP/Krita/Inkscape** (native) hoặc **Photopea** (web). **Mọi dòng
+  vẫn `verified_on_host: NO`, KHÔNG verdict nào thành `ready`; "bó được
+  Wine-Mono" KHÔNG đồng nghĩa app .NET chạy được.**
 - **Phạm vi:** lớp thân thiện U13-10 ("Chạy phần mềm Windows",
   `usr/local/bin/namios-windows-app`) — tài liệu này là phần CÒN THIẾU mà
   `ADR-0015`/`COMPAT-ROUTING.md`/`WINE-CAPSULE.md` CHƯA có: một ma trận **cụ
@@ -167,6 +200,8 @@ chứng**.
 | **WinRAR / 7-Zip** (`.exe`) | `works-native` | Chạy được qua Wine nhưng **thừa**: Ark/file-roller/`p7zip` mở `.rar`/`.7z`/`.zip` native. | **native** (Ark/p7zip) |
 | **Notepad++ + tiện ích Win32 nhỏ** (không in/USB/DB) | `wine-good` | Đúng kiểu app Wine chạy tốt nhất; đã có template `docs/compat/recipes/notepadplusplus-template.json` (`untested`). Dùng để **thử đầu tiên** xác nhận chuỗi capsule hoạt động. | **wine** (capsule) |
 | **Phần mềm sáng tạo nặng** (Photoshop/CorelDraw bản Windows) | `wine-partial` → `wine-broken` | Vài bản CŨ (ví dụ Photoshop CS6) có báo cáo cộng đồng chạy một phần; Creative Cloud hiện đại `blocked` (installer/DRM). NaMiOS có GIMP/Krita/Inkscape native. | **native** (GIMP/Krita); Wine = chưa kiểm chứng, không khuyến nghị |
+| **Adobe Creative Cloud 2021** — Illustrator / InDesign / Photoshop CC 2021 (`.exe`) | `blocked` — **Known Limitation** | **Boot-test host (TC-11):** chính bước TẠO PREFIX của capsule còn báo lỗi với các bộ cài này. Adobe CC hiện đại gắn chặt installer Creative Cloud + DRM/activation online + đồ hoạ nặng → **rất khó/không hỗ trợ trên Wine** (giới hạn toàn cầu của Wine, không riêng NaMiOS). ĐỪNG tốn công cố cho nghiệp vụ thật. | **native**: GIMP (ảnh bitmap thay Photoshop), Krita (vẽ số), Inkscape (vector thay Illustrator), Scribus (dàn trang thay InDesign); hoặc **web**: Photopea (`photopea.com`, giao diện kiểu Photoshop, mở file `.psd`). Wine = KHÔNG khuyến nghị. |
+| **App .NET Framework WinForms/console** (ví dụ KeePass 2.62; HTKK phần lập tờ khai) | `wine-partial` (có thể lên `wine-good`) — **cần Wine-Mono, ĐÃ bó offline, chờ kiểm chứng host** | **Boot-test host (BUG-03/TC-12, WINE-01):** trước đây báo *"Wine Mono is not installed"* vì ảnh thiếu Wine-Mono. Nay hook `0661-wine-mono-bundle` bó sẵn bộ cài Wine-Mono offline (`/usr/share/wine/mono`) → Wine tự nạp khi app .NET chạy lần đầu, KHÔNG cần mạng (kể cả trong sandbox). **Mono KHÔNG tương đương 100% .NET Framework** (thiếu WPF + vài API) → "có Mono" CHƯA chứng minh app chạy đúng. | **wine** (capsule) — mono-first; nếu báo thiếu .NET: `prepare-dotnet <app-id> --mono` (offline) → chỉ `--framework dotnet48` khi Mono không đủ. `verified_on_host: NO`. |
 | **Game launcher/Store** (Steam, Epic, GOG `.exe`) | `works-native` → `wine-partial` | **Steam có bản Linux native** — cài bản Linux, đừng chạy Steam Windows qua Wine. (Bản thân game trong Steam là chuyện khác — xem §3.2.) | **native Steam Linux** cho launcher |
 
 ### 3.2 Game / app DirectX — tuyến DXVK/vkd3d (DirectX → Vulkan)
@@ -218,17 +253,25 @@ nên **"luôn đáp ứng được yêu cầu"** — tức tự chuẩn bị run
 
 | Lớp | Nó là gì | Vào prefix KHI NÀO | Giới hạn thật (không nói khác) |
 | --- | --- | --- | --- |
-| **Wine-Mono** (ưu tiên, rẻ nhất) | Bản .NET Framework **thay thế miễn phí** do Wine cung cấp | Wine **tự cài** lúc `wineboot --init` — **nếu** máy có sẵn addon wine-mono trên đĩa, **hoặc** tải được từ mạng. Thiếu cả hai → prefix **thiếu Mono**. | KHÔNG tương đương 100% .NET Framework của Microsoft; **không hỗ trợ WPF đầy đủ**; thiếu vài API + nhiều P/Invoke Win32. "Có Mono" **≠** "app chạy đúng". |
+| **Wine-Mono** (ưu tiên, rẻ nhất) | Bản .NET Framework **thay thế miễn phí** do Wine cung cấp | **Thiết kế NaMiOS (cập nhật 12/09):** `create` chạy `wineboot --init` với `mscoree` TẮT nên prefix mới KHÔNG nạp Mono ngay (tránh treo/chặn app không cần .NET). Mono nạp **khi app .NET chạy lần đầu** — Wine tự lấy từ bộ cài **offline** đã bó sẵn ở `/usr/share/wine/mono` (hook `0661-wine-mono-bundle`), KHÔNG cần mạng; thiếu bộ cài + không mạng → prefix **thiếu Mono**. Chủ động: `prepare-dotnet --mono`. | KHÔNG tương đương 100% .NET Framework của Microsoft; **không hỗ trợ WPF đầy đủ**; thiếu vài API + nhiều P/Invoke Win32. "Có Mono" **≠** "app chạy đúng". |
 | **.NET Framework THẬT của Microsoft** (chỉ khi Mono không đủ) | Bản redistributable chính của Microsoft (dotnet48/40/35sp1…) | Cài **theo-app, có chủ đích** qua `winetricks dotnetXX` vào **riêng** prefix đó; **tải payload từ máy chủ Microsoft** lúc chạy (cần Internet). | Nặng, **dễ vỡ** theo version; phải **pin + retest theo hash** (U13-10); 'cài xong' KHÔNG chứng minh app chạy đúng. |
 
 **Công cụ (đã ship, `untested`):**
 
-- `namios-wine-capsule create <app-id>` — sau khi tạo prefix **tự BÁO** trạng
-  thái Wine-Mono (có/không), trung thực, không hứa app .NET nào chạy được.
+- `namios-wine-capsule create <app-id>` — dựng prefix với `mscoree,mshtml=`
+  (không để cài Mono/Gecko chặn app không-.NET) + best-effort (chỉ báo thất
+  bại khi prefix thật sự chưa khởi tạo); sau đó **tự BÁO** trạng thái Wine-Mono
+  và liệu có bộ cài **offline** (`/usr/share/wine/mono`) để tự nạp khi cần hay
+  không — trung thực, không hứa app .NET nào chạy được.
 - `namios-wine-capsule prepare-dotnet <app-id>` — **chỉ ĐỌC + báo** trạng thái
-  Mono của prefix; `--list-frameworks` liệt kê các bản .NET cài được; thêm
-  `--framework dotnet48` (allowlist) mới **cài .NET Framework THẬT** (opt-in,
-  tải từ Microsoft, theo-app).
+  Mono của prefix; `--mono` **nạp Wine-Mono** (ưu tiên bộ cài offline đã bó,
+  không mạng; nếu không có thì Wine tự tải online) — mono-first; `--framework
+  dotnet48` (allowlist) mới **cài .NET Framework THẬT** (opt-in, tải từ
+  Microsoft, theo-app); `--list-frameworks` liệt kê các bản .NET cài được.
+- Hook build `0661-wine-mono-bundle.hook.chroot` — bó sẵn bộ cài Wine-Mono
+  **offline** vào ISO (derive version từ `appwiz.cpl`, tải từ mirror WineHQ
+  chính thức lúc build, fail-safe). Là cơ chế để .NET chạy được KHÔNG cần
+  Internet. `verified_on_host: NO`.
 - `nRun` (lớp thân thiện `namios-windows-app`) — khi cài app, **hỏi tuỳ chọn**
   (opt-in) có chuẩn bị .NET không, dùng gợi ý của `namios-compat-assessor` để
   đặt mặc định; mặc định **mono-first** (KHÔNG cài .NET Framework thật nếu
@@ -251,7 +294,11 @@ nên **"luôn đáp ứng được yêu cầu"** — tức tự chuẩn bị run
 - **Unverified (declared, not verified on host):** **TẤT CẢ** dòng trên. Toàn
   bộ là **kỳ vọng dựa trên bản chất .NET + hành vi Wine/Mono công khai**, chưa
   chạy thật. Preset có sẵn `app-presets/htkk.json` + template
-  `recipes/dotnet-app-template.json` đều `verdict.status: untested`.
+  `recipes/dotnet-app-template.json` đều `verdict.status: untested`. **Bó
+  Wine-Mono offline (hook 0661) cũng `verified_on_host: NO`:** chưa xác nhận
+  trên build host rằng (a) `appwiz.cpl` nằm đúng đường dò + grep ra version,
+  (b) tải được `.msi` lúc build, (c) app .NET trong capsule TỰ nạp Mono từ bộ
+  cài offline và chạy đúng công việc thật. "Bó được Mono" KHÔNG nâng verdict.
 
 > **Quy tắc trạng thái .NET (bắt buộc, không lách):** mọi dòng .NET ở trên mang
 > trạng thái **`declared, not verified on host`** cho tới khi test với **đúng
@@ -381,6 +428,13 @@ bảo mật thì KHÔNG mở issue công khai (xem `config.yml` → `docs/SECURI
   trung thực về wine-mono: ứng viên tên gói ĐỂ COMMENT chờ `apt-cache show`
   xác minh trên trixie (chưa bịa tên), + 3 đường trung thực nếu trixie không
   đóng gói (Wine tự tải / winetricks dotnetXX / nhúng MSI cần ADR nguồn-gói).
+- `distro/.../hooks/normal/0661-wine-mono-bundle.hook.chroot` (mới,
+  2026-12-09) — hiện thực đường (3) của 0660 §(C.1) một cách fail-safe: derive
+  version Wine-Mono từ `appwiz.cpl` của wine đã cài, tải
+  `wine-mono-<ver>-x86.msi` từ `dl.winehq.org` (mirror chính thức, Wine-Mono
+  giấy phép MIT phân phối lại tự do) vào `/usr/share/wine/mono/` lúc build để
+  .NET chạy OFFLINE; thiếu wine/không derive/offline/file lỗi → bỏ qua + log,
+  KHÔNG abort build; không commit binary vào repo. `verified_on_host: NO`.
 - `docs/spec-package/specs/DAC_TA_HE_DIEU_HANH.md` (`APP-MIS-001..008`,
   `WIN-008`) — phân tích MISA/kế toán chi tiết nhất đã có trong repo.
 - `docs/specs/PHU-LUC-02-HE-SINH-THAI-VN.md` (`ECO-003/ECO-005/ECO-009`),

@@ -118,6 +118,18 @@ wine-binfmt
 #   (2) Cài .NET Framework THẬT của Microsoft vào riêng prefix qua
 #       `winetricks dotnet48/dotnet40/...` (gói `winetricks` ở trên ĐÃ đủ cho
 #       việc này — không cần thêm gói). Nặng hơn, theo-app, phải pin+retest.
-#   (3) (Tuỳ chọn, cần ADR nguồn-gói) nhúng sẵn MSI addon wine-mono vào ISO và
-#       đặt ở /usr/share/wine/mono/ để Wine cài offline — đây là quyết định
-#       sourcing/bản quyền (như DXVK), KHÔNG tự làm ngầm ở wave này.
+#   (3) Nhúng sẵn MSI addon wine-mono vào ISO ở /usr/share/wine/mono/ để Wine
+#       cài OFFLINE — ĐÃ HIỆN THỰC (2026-12-09) qua hook build
+#       distro/.../hooks/normal/0661-wine-mono-bundle.hook.chroot (vùng T6
+#       Wine). Hook KHÔNG commit binary vào repo và KHÔNG thêm apt repo bên
+#       thứ ba: nó derive version Wine-Mono mà bản `wine` trên máy mong đợi
+#       (trích từ appwiz.cpl) rồi TẢI wine-mono-<ver>-x86.msi từ mirror CHÍNH
+#       THỨC dl.winehq.org lúc build (build host có mạng), kiểm magic OLE2
+#       trước khi đặt vào ảnh. Bản quyền: Wine-Mono là MIT (phân phối lại tự
+#       do) — khác DXVK ở chỗ không cần repo ngoài, nên không mở ADR nguồn-gói
+#       riêng. Fail-safe tuyệt đối: thiếu wine/không derive được/offline/tải
+#       lỗi → hook bỏ qua + log, KHÔNG abort `lb build`. verified_on_host: NO.
+#       Vì gói apt `wine-mono` trên trixie VẪN chưa xác minh (ứng viên tên ở
+#       trên vẫn để COMMENT), hook là đường bó offline đang dùng; nếu sau này
+#       `apt-cache show` xác nhận có gói apt thật thì cân nhắc thay hook bằng
+#       gói (idempotent: hook tự bỏ qua nếu file .msi đích đã có sẵn).

@@ -388,6 +388,15 @@ maybe_offer_dotnet_prep() {
   run_capsule_tool prepare-dotnet "$app_id"
   show_text "Trạng thái .NET" "$LAST_TOOL_OUTPUT"
 
+  # Mono-first (ADR-0015): mời nạp Wine-Mono (ưu tiên bộ cài OFFLINE đã bó sẵn
+  # trong NaMi — không cần Internet) TRƯỚC khi nghĩ tới .NET Framework thật.
+  # Nhiều phần mềm .NET chạy đủ với Wine-Mono, rẻ hơn và không cần mạng.
+  if ask_yesno "Nạp sẵn Wine-Mono (khuyến nghị)" "Nạp sẵn Wine-Mono — bản .NET Framework thay thế MIỄN PHÍ của Wine — vào môi trường '$app_name'?\n\nNaMi có thể đã kèm sẵn bộ cài Wine-Mono OFFLINE: nếu có, bước này KHÔNG cần Internet. Nhiều phần mềm .NET chạy đủ với Wine-Mono, không cần cài thêm gì.\n\nKhuyến nghị THỬ bước này (và chạy thử phần mềm) TRƯỚC khi cài .NET Framework thật.\n\nLƯU Ý: nạp được Wine-Mono KHÔNG đảm bảo phần mềm chạy đúng."; then
+    show_text "Đang nạp Wine-Mono" "Đang nạp Wine-Mono vào '$app_name'. Có thể mất một lúc — ĐỪNG tắt công cụ. Máy có thể như không phản hồi trong lúc đó, đây là bình thường."
+    run_capsule_tool prepare-dotnet "$app_id" --mono
+    show_text "Kết quả nạp Wine-Mono" "$LAST_TOOL_OUTPUT"
+  fi
+
   if ! ask_yesno "Cài .NET Framework thật?" "Bạn có muốn cài bản .NET Framework THẬT của Microsoft vào riêng môi trường '$app_name' không?\n\n- Chỉ nên cài NẾU phần mềm báo thiếu .NET (Wine-Mono có sẵn thường đã đủ cho phần mềm .NET thường).\n- Tải từ máy chủ Microsoft (cần Internet), có thể mất vài phút, đôi khi lỗi một phần.\n- Bản phổ biến nhất cho phần mềm .NET 4.x hiện nay là 'dotnet48'."; then
     show_text "Bỏ qua" "Chưa cài .NET Framework thật. Nếu sau này phần mềm báo thiếu .NET, mở lại mục 'Quản lý → Chuẩn bị .NET' hoặc chạy trong Konsole:\n\n  namios-wine-capsule prepare-dotnet $app_id --framework dotnet48"
     return 0

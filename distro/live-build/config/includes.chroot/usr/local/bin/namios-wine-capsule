@@ -68,6 +68,14 @@ set -u
 CAPSULES_ROOT="${XDG_DATA_HOME:-$HOME/.local/share}/namios/capsules"
 CAPSULES_ROOT_REAL="$(realpath -m -- "$CAPSULES_ROOT" 2>/dev/null || printf '%s' "$CAPSULES_ROOT")"
 
+# Thư mục addon mà WINE tự dò để cài Wine-Mono (.NET Framework thay thế) KHÔNG
+# cần mạng — khớp với nơi hook build 0661-wine-mono-bundle.hook.chroot đặt sẵn
+# file wine-mono-<ver>-x86.msi (và cũng là một trong các đường Wine tự dò theo
+# tài liệu Wine). Để OFFLINE .NET hoạt động: Wine cài Mono từ đây khi app .NET
+# chạy lần đầu, kể cả trong sandbox bwrap (thư mục /usr được bind read-only).
+# KHÔNG hardcode phiên bản — dò file có thật (find_bundled_mono_msi).
+MONO_BUNDLE_DIR="/usr/share/wine/mono"
+
 have() { command -v "$1" >/dev/null 2>&1; }
 
 log_info() { printf '[THÔNG BÁO] %s\n' "$*" >&2; }
@@ -126,6 +134,19 @@ path_is_inside_capsules_root() {
     "$CAPSULES_ROOT_REAL"/*) return 0 ;;
     *) return 1 ;;
   esac
+}
+
+# Một WINEPREFIX "đã khởi tạo đủ dùng" = có cấu trúc tối thiểu: system.reg +
+# drive_c/windows. Dùng để phân biệt "wineboot --init trả mã khác 0 NHƯNG
+# prefix vẫn dựng xong" với "prefix thật sự rỗng/hỏng". Mục đích: fail-safe +
+# trung thực — KHÔNG coi MỌI mã thoát khác 0 của wineboot là thất bại (nhiều
+# nguyên nhân khác-chí-mạng: cảnh báo addon Mono/Gecko, hiển thị, v.v.).
+prefix_looks_initialized() {
+  local p="$1"
+  [ -d "$p" ] || return 1
+  [ -f "$p/system.reg" ] || return 1
+  [ -d "$p/drive_c/windows" ] || return 1
+  return 0
 }
 
 # ---------------------------------------------------------------------------
@@ -649,6 +670,17 @@ dotnet_verb_is_allowed() {
   return 1
 }
 
+# In ra đường dẫn file .msi Wine-Mono bundle OFFLINE nếu có (bản cao nhất theo
+# sort -V), rỗng nếu không có. CHỈ ĐỌC. Khớp nơi hook build 0661 đặt file +
+# đường dò addon của Wine — để cài .NET offline (không mạng), kể cả trong
+# sandbox bwrap (thư mục /usr được bind read-only vào sandbox).
+find_bundled_mono_msi() {
+  [ -d "$MONO_BUNDLE_DIR" ] || return 0
+  local f
+  f="$(ls -1 "$MONO_BUNDLE_DIR"/wine-mono-*.msi 2>/dev/null | sort -V | tail -n1)"
+  [ -n "$f" ] && [ -f "$f" ] && printf '%s' "$f"
+}
+
 # Đặt biến toàn cục DOTNET_MONO_PRESENT=0|1 — heuristic CHỈ ĐỌC: Wine-Mono cài
 # vào c:\windows\mono\ nên sự có mặt của thư mục đó là dấu hiệu rẻ nhất. KHÔNG
 # chạy wine, KHÔNG sửa gì.
@@ -667,8 +699,63 @@ report_dotnet_readiness() {
   if [ "$DOTNET_MONO_PRESENT" = 1 ]; then
     log_info ".NET: prefix đã có Wine-Mono (bản thay thế .NET Framework do Wine cung cấp). Nhiều app .NET Framework dạng WinForms/console CÓ CƠ HỘI chạy ngay — nhưng Wine-Mono KHÔNG tương đương 100% .NET Framework của Microsoft (thiếu WPF đầy đủ + vài API, ADR-0015). 'Có Mono' KHÔNG chứng minh app chạy đúng; phải chạy công việc thật mới biết."
   else
-    log_warn ".NET: KHÔNG thấy Wine-Mono trong prefix này (thiếu drive_c/windows/mono). Thường do máy chưa có sẵn gói addon wine-mono và Wine không tải được từ mạng lúc tạo prefix. HỆ QUẢ: app .NET Framework có thể báo thiếu .NET khi chạy."
-    log_info ".NET: khi cần, chạy 'namios-wine-capsule prepare-dotnet <app-id>' để xem trạng thái + hướng xử lý (thử lại Wine-Mono, hoặc cài .NET Framework THẬT của Microsoft qua winetricks — tải từ Microsoft, theo-app, tuỳ chọn)."
+    # Prefix mới KHÔNG có Mono là BÌNH THƯỜNG theo thiết kế mới: wineboot --init
+    # chạy với mscoree tắt (xem cmd_create) nên Mono KHÔNG nạp lúc tạo. Trung
+    # thực phân biệt hai tình huống: có bộ cài offline (sẽ tự cài khi cần) vs
+    # không có gì (mới thật sự là rủi ro thiếu .NET).
+    local bundled_msi
+    bundled_msi="$(find_bundled_mono_msi)"
+    if [ -n "$bundled_msi" ]; then
+      log_info ".NET: prefix CHƯA nạp Wine-Mono (đúng thiết kế — chỉ nạp khi cần). NaMiOS có sẵn bộ cài Wine-Mono OFFLINE: $bundled_msi — khi bạn CHẠY một app .NET trong capsule này, Wine sẽ tự cài Wine-Mono từ bộ cài đó, KHÔNG cần Internet (kể cả trong sandbox). Muốn nạp sẵn chủ động: 'namios-wine-capsule prepare-dotnet <app-id> --mono'. LƯU Ý: 'cài được Mono' KHÔNG chứng minh app .NET chạy đúng (ADR-0015)."
+    else
+      log_warn ".NET: KHÔNG thấy Wine-Mono trong prefix (drive_c/windows/mono) VÀ cũng KHÔNG thấy bộ cài Wine-Mono offline ở $MONO_BUNDLE_DIR. HỆ QUẢ: app .NET Framework có thể báo thiếu .NET khi chạy, và nếu không có Internet thì Wine không tự tải được."
+      log_info ".NET: khi cần, chạy 'namios-wine-capsule prepare-dotnet <app-id> --mono' (ép nạp Wine-Mono — ưu tiên bộ cài offline, nếu không có thì tải qua mạng), hoặc '--framework dotnetXX' để cài .NET Framework THẬT của Microsoft qua winetricks (theo-app, tải từ Microsoft, tuỳ chọn)."
+    fi
+  fi
+}
+
+# Nạp Wine-Mono vào MỘT prefix — mono-first (ADR-0015, tuyến RẺ NHẤT trước khi
+# nghĩ tới .NET Framework thật). Thứ tự: (1) nếu prefix đã có Mono → thôi;
+# (2) nếu có bộ cài OFFLINE bundle ($MONO_BUNDLE_DIR) → cài qua `wine msiexec
+# /i` (KHÔNG cần mạng); (3) nếu không → để Wine tự tải qua `wineboot -u` (CẦN
+# Internet). KHÔNG hứa app .NET chạy đúng — chỉ đưa Wine-Mono vào prefix.
+# LUÔN báo trung thực kết quả thật (kiểm lại drive_c/windows/mono sau khi cài).
+install_mono_into_prefix() {
+  local app_id="$1"
+  capsule_paths "$app_id"
+  if ! have wine; then
+    log_err ".NET(mono): không tìm thấy 'wine' trên máy này (nguồn gói: 0660-dotnet-compat.list.chroot)."
+    return 0
+  fi
+  if [ ! -d "$PREFIX_DIR" ]; then
+    log_err ".NET(mono): capsule '$app_id' chưa tồn tại — tạo bằng 'create' trước."
+    return 0
+  fi
+
+  dotnet_mono_status "$PREFIX_DIR"
+  if [ "$DOTNET_MONO_PRESENT" = 1 ]; then
+    log_info ".NET(mono): prefix '$app_id' ĐÃ có Wine-Mono — không cài lại."
+    return 0
+  fi
+
+  local msi rc=0
+  msi="$(find_bundled_mono_msi)"
+  if [ -n "$msi" ]; then
+    log_info ".NET(mono): cài Wine-Mono từ bộ cài OFFLINE: $msi (KHÔNG cần Internet)…"
+    env WINEPREFIX="$PREFIX_DIR" WINEDEBUG=-all wine msiexec /i "$msi" >>"$CAPSULE_DIR/wineboot.log" 2>&1 || rc=$?
+  else
+    log_warn ".NET(mono): KHÔNG thấy bộ cài Wine-Mono offline ở $MONO_BUNDLE_DIR. Thử để Wine TỰ TẢI Wine-Mono (CẦN Internet; trong sandbox bwrap mạng mặc định bị chặn nên bước này nên chạy TRƯỚC khi vào sandbox)…"
+    env WINEPREFIX="$PREFIX_DIR" WINEDEBUG=-all wineboot -u >>"$CAPSULE_DIR/wineboot.log" 2>&1 || rc=$?
+  fi
+  [ "$rc" != 0 ] && log_warn ".NET(mono): lệnh cài trả mã khác 0 (mã=$rc) — kiểm lại kết quả thật bên dưới (mã khác 0 KHÔNG tự nghĩa là thất bại, cũng KHÔNG tự nghĩa là thành công)."
+
+  dotnet_mono_status "$PREFIX_DIR"
+  if [ "$DOTNET_MONO_PRESENT" = 1 ]; then
+    log_info ".NET(mono): Wine-Mono ĐÃ có trong prefix '$app_id' sau khi cài (thấy drive_c/windows/mono). LƯU Ý trung thực: 'có Mono' ≠ 'app .NET chạy đúng' (ADR-0015 quy tắc vàng)."
+    _py_state_record_winetricks "$STATE_FILE" "wine-mono" "ok" "$(iso_now)"
+  else
+    log_err ".NET(mono): sau khi thử cài, prefix VẪN chưa thấy Wine-Mono (drive_c/windows/mono). Nhiều khả năng thiếu bộ cài offline + không có mạng, hoặc bước cài lỗi — xem $CAPSULE_DIR/wineboot.log."
+    _py_state_record_winetricks "$STATE_FILE" "wine-mono" "failed" "$(iso_now)"
   fi
 }
 
@@ -684,7 +771,7 @@ home thật theo mặc định (U13-10). Thiết kế đầy đủ: docs/specs/W
 Cách dùng:
   namios-wine-capsule create <app-id> [--arch win32|win64] [--recipe <file.json>]
   namios-wine-capsule run <app-id> <file.exe> [--network] [--usb] [--share <thư-mục>] [-- tham-số...]
-  namios-wine-capsule prepare-dotnet <app-id> [--framework <dotnet48|dotnet40|...>] [--list-frameworks]
+  namios-wine-capsule prepare-dotnet <app-id> [--mono] [--framework <dotnet48|dotnet40|...>] [--list-frameworks]
   namios-wine-capsule list
   namios-wine-capsule snapshot <app-id> [tên-snapshot]
   namios-wine-capsule restore <app-id> <tên-hoặc-đường-dẫn-snapshot> [-y]
@@ -702,11 +789,15 @@ Ghi chú:
   - Dùng ổ Y: trong Wine (vd trong hộp thoại Save As) để trao đổi tệp an
     toàn với capsule — đó là thư mục exchange/ riêng của app này, KHÔNG phải
     $HOME thật.
-  - "prepare-dotnet": báo trạng thái .NET của capsule (có Wine-Mono chưa) và,
-    nếu bạn chỉ --framework (vd dotnet48), cài bản .NET Framework THẬT của
-    Microsoft vào RIÊNG capsule đó (winetricks tải payload từ Microsoft, cần
-    Internet, theo-app, tuỳ chọn). Thử Wine-Mono có sẵn TRƯỚC (rẻ hơn,
-    ADR-0015); chỉ cài .NET Framework thật khi app báo thiếu .NET.
+  - "prepare-dotnet": báo trạng thái .NET của capsule (có Wine-Mono chưa).
+    + "--mono": nạp Wine-Mono vào capsule — ưu tiên bộ cài OFFLINE sẵn trong
+      NaMiOS (/usr/share/wine/mono, KHÔNG cần mạng); nếu không có thì để Wine
+      tự tải (cần Internet). Đây là tuyến RẺ NHẤT, nên thử TRƯỚC (ADR-0015).
+    + "--framework" (vd dotnet48): cài bản .NET Framework THẬT của Microsoft
+      vào RIÊNG capsule đó (winetricks tải payload từ Microsoft, cần Internet,
+      theo-app, tuỳ chọn) — CHỈ khi Wine-Mono không đủ.
+    Lưu ý: prefix MỚI mặc định CHƯA nạp Mono (chỉ nạp khi cần); nếu có bộ cài
+    offline, Wine tự cài Mono khi app .NET chạy lần đầu (kể cả trong sandbox).
 EOF
 }
 
@@ -745,8 +836,34 @@ cmd_create() {
   chmod 700 -- "$CAPSULE_DIR" 2>/dev/null || true
 
   log_info "Đang tạo prefix Wine riêng cho '$app_id' (kiến trúc: $arch)…"
-  if ! env WINEARCH="$arch" WINEPREFIX="$PREFIX_DIR" WINEDEBUG=-all wineboot --init >"$CAPSULE_DIR/wineboot.log" 2>&1; then
-    log_err "Tạo prefix thất bại — xem chi tiết: $CAPSULE_DIR/wineboot.log"
+  # VÌ SAO WINEDLLOVERRIDES="mscoree,mshtml=" CHO wineboot --init ĐẦU TIÊN:
+  #   - mscoree = cầu .NET của Wine (kích hoạt cài Wine-Mono); mshtml = cầu
+  #     trình duyệt nhúng (kích hoạt cài Wine-Gecko). Khi tạo prefix mà máy
+  #     THIẾU addon và Wine định tải/hỏi cài, bước này có thể TREO (chờ nhập
+  #     ở môi trường không có GUI) hoặc trả mã khác 0 — TRƯỚC ĐÂY khiến
+  #     cmd_create báo "Tạo prefix thất bại" rồi bỏ, kể cả với app KHÔNG cần
+  #     .NET (ví dụ bộ cài Adobe ở TC-11 — lỗi "Không tạo được môi trường Wine").
+  #   - Tắt tạm HAI DLL này CHỈ cho lần wineboot khởi tạo (qua env, KHÔNG ghi
+  #     vào registry) → prefix dựng gọn, KHÔNG phụ thuộc Mono/Gecko. "Chỉ cần
+  #     Mono khi app THẬT SỰ là .NET" (ADR-0015 thứ-tự-rẻ-trước): khi người
+  #     dùng CHẠY một app .NET sau này, override này KHÔNG còn hiệu lực (chỉ
+  #     sống trong đúng lần gọi env ở đây) nên mscoree hoạt động và Wine tự cài
+  #     Wine-Mono — ưu tiên bộ cài OFFLINE ở $MONO_BUNDLE_DIR nếu có (xem
+  #     find_bundled_mono_msi / prepare-dotnet --mono). KHÔNG bịa "đã cài Mono".
+  local boot_rc=0
+  env WINEARCH="$arch" WINEPREFIX="$PREFIX_DIR" WINEDEBUG=-all \
+      WINEDLLOVERRIDES="mscoree,mshtml=" wineboot --init \
+      >"$CAPSULE_DIR/wineboot.log" 2>&1 || boot_rc=$?
+
+  # Fail-safe + trung thực: chỉ coi là THẤT BẠI THẬT khi prefix KHÔNG có dấu
+  # hiệu đã khởi tạo. Nếu prefix đã dựng xong mà wineboot vẫn trả mã khác 0,
+  # tiếp tục best-effort (KHÔNG map lỗi→thành công: vẫn CẢNH BÁO rõ, ghi log).
+  if prefix_looks_initialized "$PREFIX_DIR"; then
+    if [ "$boot_rc" != 0 ]; then
+      log_warn "wineboot --init trả mã khác 0 (mã=$boot_rc) NHƯNG prefix đã được khởi tạo (có system.reg + drive_c/windows) — tiếp tục best-effort. Xem $CAPSULE_DIR/wineboot.log nếu app sau này có vấn đề (mã khác 0 ở bước này KHÔNG tự nghĩa là prefix hỏng, thường chỉ là Mono/Gecko addon)."
+    fi
+  else
+    log_err "Tạo prefix thất bại — prefix KHÔNG có dấu hiệu đã khởi tạo (thiếu system.reg hoặc drive_c/windows). Xem chi tiết: $CAPSULE_DIR/wineboot.log"
     return 0
   fi
 
@@ -842,10 +959,11 @@ cmd_prepare_dotnet() {
   # Phân tích đối số không giả định $1 là app-id (để 'prepare-dotnet
   # --list-frameworks' chạy được mà không cần app-id): gom cờ, lấy từ-trần
   # ĐẦU TIÊN làm app-id.
-  local app_id="" framework="" list_only=0
+  local app_id="" framework="" list_only=0 want_mono=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --framework) framework="${2:-}"; shift 2 ;;
+      --mono) want_mono=1; shift ;;
       --list-frameworks) list_only=1; shift ;;
       --*) log_err "prepare-dotnet: tùy chọn không rõ: '$1'"; return 0 ;;
       *)
@@ -861,6 +979,7 @@ cmd_prepare_dotnet() {
     local v
     for v in $DOTNET_VERB_ALLOWLIST; do printf '  %s\n' "$v" >&2; done
     log_info "Gợi ý chọn (ADR-0015): app .NET Framework 4.x mới → dotnet48; app .NET 2.0–4.0 cũ → dotnet40; app rất cũ → dotnet35sp1. CHỈ cài khi Wine-Mono báo thiếu runtime — đừng cài 'cho chắc' (prefix nặng + dễ vỡ hơn)."
+    log_info "Mono-first (RẺ NHẤT, nên thử TRƯỚC .NET Framework thật): '--mono' nạp Wine-Mono vào prefix — ưu tiên bộ cài OFFLINE ở $MONO_BUNDLE_DIR (không cần mạng), nếu không có thì để Wine tự tải (cần Internet)."
     return 0
   fi
 
@@ -879,8 +998,19 @@ cmd_prepare_dotnet() {
     log_warn ".NET: prefix '$app_id' KHÔNG thấy Wine-Mono (drive_c/windows/mono). App .NET Framework có thể báo thiếu .NET. Nếu máy có mạng + addon wine-mono, 'remove' rồi 'create' lại để Wine tự cài Mono; nếu không, cân nhắc cài .NET Framework thật bên dưới."
   fi
 
+  # Mono-first (ADR-0015): nếu người dùng chọn --mono, nạp Wine-Mono (ưu tiên
+  # bộ cài offline) TRƯỚC — tuyến rẻ nhất; chỉ cài .NET Framework thật khi vẫn
+  # cần. Có thể dùng --mono một mình, hoặc kèm --framework.
+  if [ "$want_mono" = 1 ]; then
+    install_mono_into_prefix "$app_id"
+  fi
+
   if [ -z "$framework" ]; then
-    log_info ".NET: chưa chọn --framework nên KHÔNG cài gì (chỉ báo trạng thái). Khi cần, ví dụ: 'namios-wine-capsule prepare-dotnet $app_id --framework dotnet48'. Xem danh sách: 'prepare-dotnet --list-frameworks'."
+    if [ "$want_mono" = 1 ]; then
+      log_info ".NET: đã xử lý bước Wine-Mono ở trên; chưa chọn --framework nên KHÔNG cài .NET Framework THẬT. Hãy THỬ CHẠY app bằng Wine-Mono trước (ADR-0015) — chỉ '--framework dotnetXX' nếu app vẫn báo thiếu .NET."
+    else
+      log_info ".NET: chưa chọn --framework/--mono nên KHÔNG cài gì (chỉ báo trạng thái). Khi cần: '... prepare-dotnet $app_id --mono' (nạp Wine-Mono, ưu tiên offline) hoặc '... --framework dotnet48' (.NET Framework thật). Xem danh sách: 'prepare-dotnet --list-frameworks'."
+    fi
     return 0
   fi
 
