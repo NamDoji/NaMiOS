@@ -88,9 +88,20 @@ def test_run_argv_argv0_via_symlink_executes_as_literal_resolved_file(tmp_path: 
     (WP7 helper / WP10 recipe) đảm bảo truyền path thật đã duyệt, SafeExec
     bản thân không tự chặn symlink argv[0]."""
 
-    echo = _echo_path()
+    # Đích symlink là một SCRIPT thực thi độc lập (có shebang), KHÔNG dùng
+    # `echo` hệ thống: trên một số bản coreutils (vd uutils/coreutils-rs dạng
+    # multi-call — như runner CI đang dùng, /usr/lib/cargo/bin/coreutils/echo)
+    # binary `echo` chọn applet THEO TÊN argv[0], nên gọi qua symlink tên
+    # "echo-symlink" sẽ bị CHÍNH coreutils từ chối ("utility ... does not
+    # match executable name") → nhiễu điều test muốn chứng minh. Script có
+    # shebang chạy đúng bất kể tên symlink, nên test thuần hành vi của
+    # run_argv (chạy ĐÚNG đường dẫn symlink được truyền, không tự resolve để
+    # allowlist), độc lập với bản coreutils trên máy chạy test.
+    target = tmp_path / "real_tool.sh"
+    target.write_text('#!/bin/sh\nprintf \'%s\\n\' "$1"\n')
+    target.chmod(0o755)
     symlink_path = tmp_path / "echo-symlink"
-    symlink_path.symlink_to(echo)
+    symlink_path.symlink_to(target)
 
     result = run_argv([str(symlink_path), "via-symlink-argv0"], timeout=5.0)
     assert result.returncode == 0
