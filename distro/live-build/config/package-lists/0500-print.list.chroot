@@ -10,6 +10,21 @@ cups-filters
 print-manager
 printer-driver-all
 
+# NaMiOS — BUG-02 (TC-05-02, severity Cao): "Thêm máy in" trong Cài đặt hệ
+# thống → Máy in BÁO LỖI "<< server-error-internal-error >>" khi thêm máy in
+# mạng (AppSocket/JetDirect). NGUYÊN NHÂN rất có thể: print-manager (KCM in
+# ấn KDE) VÀ system-config-printer thực hiện thao tác thêm máy in CÓ ĐẶC QUYỀN
+# qua dịch vụ D-Bus/PolicyKit "org.opensuse.cupspkhelper.mechanism" do gói
+# cups-pk-helper cung cấp. Cả hai GUI chỉ *Recommends* cups-pk-helper (không
+# Depends) → nếu build dùng --no-install-recommends (cùng lý do đã nêu ở
+# 0700-printing.list.chroot) thì gói KHÔNG được kéo theo, GUI mất đường ghi
+# cấu hình vào cupsd với quyền admin → CUPS trả về server-error-internal-error.
+# Khai báo TƯỜNG MINH để chắc chắn có mặt. Khắc phục này bật/sửa máy in mạng
+# IP:9100 qua GUI; backend "socket"/"ipp" đã nằm trong gói cups (cups-daemon).
+# verified_on_host: NO — cần boot ảnh thật + 1 máy in mạng thật để xác nhận
+# TC-05-02/TC-05-03 (xem docs/support/PRINTING.md).
+cups-pk-helper
+
 # NaMiOS — tự dò máy in mạng (IPP/AirPrint/Mopria) + máy in USB driverless + quét
 # (eSCL/AirScan) cho máy đa chức năng — nghiệp vụ văn phòng VN. verified_on_host: NO.
 avahi-daemon
