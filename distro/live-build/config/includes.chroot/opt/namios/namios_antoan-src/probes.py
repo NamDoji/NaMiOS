@@ -122,6 +122,42 @@ def _systemctl_is_active(unit: str) -> str:
     return text or "khong-xac-dinh"
 
 
+#: File cấu hình chuẩn của ufw lưu cờ BẬT/TẮT lâu dài (``ENABLED=yes|no``).
+#: ``ufw enable``/``ufw disable`` GHI TRỰC TIẾP vào file này, và file này đọc
+#: được KHÔNG cần quyền root — đây mới là NGUỒN SỰ THẬT về việc tường lửa có
+#: được bật theo cấu hình hay không. (Khác với ``systemctl is-active
+#: ufw.service``: unit oneshot ``RemainAfterExit`` có thể VẪN báo "active" sau
+#: khi ``ufw disable`` đã xả luật -> chỉ nhìn systemd sẽ hiển thị SAI trạng
+#: thái — đúng lỗi TC-19-02/BUG-04.)
+_UFW_CONF_PATH = Path("/etc/ufw/ufw.conf")
+
+
+def _ufw_conf_enabled() -> bool | None:
+    """Đọc cờ ``ENABLED=yes|no`` trong ``/etc/ufw/ufw.conf`` (đọc-chỉ, không
+    cần root). Trả ``True``/``False`` theo cờ; ``None`` khi thiếu file / không
+    đọc được / không có dòng ``ENABLED=`` hợp lệ — caller coi ``None`` là
+    "không xác định được", KHÔNG đoán bừa thành BẬT/TẮT."""
+
+    try:
+        content = _UFW_CONF_PATH.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    for raw in content.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        if key.strip().upper() != "ENABLED":
+            continue
+        token = value.strip().strip('"').strip("'").lower()
+        if token == "yes":
+            return True
+        if token == "no":
+            return False
+        return None  # giá trị lạ -> không đoán
+    return None
+
+
 def _xdg_config_home() -> Path:
     """``$XDG_CONFIG_HOME`` hoặc ``~/.config`` — ĐÂY LÀ config generic của
     user hiện tại (nơi Kup/nhiều app KDE khác ghi), KHÔNG phải
@@ -235,26 +271,48 @@ def probe_firewall() -> CardStatus:
             install_hint="sudo apt install ufw",
         )
 
+    # NGUỒN SỰ THẬT là cờ ENABLED trong /etc/ufw/ufw.conf (ufw enable/disable
+    # ghi trực tiếp, đọc được không cần root). Trạng thái unit systemd chỉ là
+    # tín hiệu PHỤ: unit oneshot (RemainAfterExit) có thể vẫn báo "active" sau
+    # khi `ufw disable` đã xả luật -> nếu chỉ nhìn systemctl thì thẻ hiển thị
+    # SAI/ôi (đúng lỗi TC-19-02/BUG-04). Đọc cả hai rồi kết hợp hợp lý.
+    conf_enabled = _ufw_conf_enabled()
     service_state = _systemctl_is_active("ufw.service")
-    if service_state == "active":
-        headline = "Tường lửa đang BẬT (mặc định chặn kết nối đến máy)"
-        ok: bool | None = True
-    elif service_state in ("inactive", "failed"):
-        headline = "Tường lửa đang TẮT"
-        ok = False
-    else:
-        headline = "Không xác định được trạng thái tường lửa"
-        ok = None
 
     detail_lines = [
         "Mặc định NaMi: chặn kết nối đến máy, cho phép kết nối ra ngoài — "
         "KHÔNG chặn được mã độc đã chạy sẵn trên máy tự kết nối ra ngoài.",
     ]
-    if ok is False:
+
+    if conf_enabled is True:
+        headline = "Tường lửa đang BẬT (mặc định chặn kết nối đến máy)"
+        ok: bool | None = True
+        # Cấu hình ghi BẬT nhưng dịch vụ hệ thống chưa nạp luật (hiếm, vd chưa
+        # khởi động lại sau khi bật) — nêu thẳng thay vì giả vờ ổn.
+        if service_state in ("inactive", "failed"):
+            detail_lines.append(
+                "Lưu ý: cấu hình ghi BẬT nhưng dịch vụ ufw của hệ thống chưa "
+                "chạy — luật có thể chỉ được áp dụng lại sau khi khởi động "
+                "lại máy."
+            )
+    elif conf_enabled is False:
+        headline = "Tường lửa đang TẮT"
+        ok = False
         detail_lines.append(
             "Bấm 'Bật tường lửa' bên dưới nếu bạn muốn chặn kết nối lạ đến "
             "máy ngay."
         )
+    else:
+        # Không đọc được cờ ENABLED (thiếu file/không đọc được) — TRUNG THỰC
+        # trả "không xác định", KHÔNG suy từ systemd (tránh tái hiện BUG-04).
+        headline = "Không xác định được trạng thái tường lửa"
+        ok = None
+        detail_lines.append(
+            "Không đọc được cờ BẬT/TẮT trong /etc/ufw/ufw.conf trên máy này — "
+            "bấm 'Xem chi tiết luật' (cần quyền quản trị) để xem trạng thái "
+            "thật của tường lửa."
+        )
+
     detail_lines.append(
         "Xem đầy đủ các luật chi tiết (ufw status verbose) cần quyền quản trị "
         "— bấm 'Xem chi tiết luật'."
