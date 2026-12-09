@@ -98,7 +98,7 @@ def test_run_argv_argv0_via_symlink_executes_as_literal_resolved_file(tmp_path: 
     # run_argv (chạy ĐÚNG đường dẫn symlink được truyền, không tự resolve để
     # allowlist), độc lập với bản coreutils trên máy chạy test.
     target = tmp_path / "real_tool.sh"
-    target.write_text('#!/bin/sh\nprintf \'%s\\n\' "$1"\n')
+    target.write_text("#!/bin/sh\nprintf '%s\\n' \"$1\"\n")
     target.chmod(0o755)
     symlink_path = tmp_path / "echo-symlink"
     symlink_path.symlink_to(target)
