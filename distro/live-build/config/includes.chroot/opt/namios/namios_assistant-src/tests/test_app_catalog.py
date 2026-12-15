@@ -52,7 +52,11 @@ from namios_assistant.engine.app_catalog import (
     resolve_app,
     resolve_driver,
 )
-from namios_assistant.engine.installer import is_official_https_url
+from namios_assistant.engine.installer import (
+    InstallResult,
+    is_official_https_url,
+    summarize_pack_results,
+)
 
 _FAILURES: list[str] = []
 
@@ -357,12 +361,60 @@ def _test_install_plan_action_kinds() -> None:
         )
 
 
+# ---------------------------------------------------------------------------
+# 5) Honesty của KẾT QUẢ cài — ``summarize_pack_results`` (hàm THUẦN, không
+#    Qt) PHẢI phản ánh thất bại một cách TRUNG THỰC: CHỈ khi MỌI món thành
+#    công mới là ``all_ok``; một món lỗi -> KHÔNG thành công + nêu rõ tên món
+#    lỗi; danh sách RỖNG (chưa cài được gì) KHÔNG BAO GIỜ là thành công. Đây
+#    là bất biến chống bug TC-09-02 ("cài GẶP LỖI nhưng BÁO THÀNH CÔNG").
+# ---------------------------------------------------------------------------
+def _test_pack_result_honesty() -> None:
+    print("\n== Pack install result honesty (no fake success) ==")
+
+    ok = InstallResult(success=True, message="đã cài xong")
+    fail = InstallResult(success=False, message="mã lỗi 100")
+
+    all_ok = summarize_pack_results([("VSCodium", ok), ("Node.js", ok)])
+    _check(
+        "summarize_pack_results: all members succeed -> all_ok True",
+        all_ok.all_ok is True and all_ok.ok_count == 2 and all_ok.total == 2,
+        detail=repr(all_ok),
+    )
+
+    partial = summarize_pack_results([("VSCodium", ok), ("Docker", fail), ("Go", ok)])
+    _check(
+        "summarize_pack_results: one member fails -> all_ok FALSE (not reported success)",
+        partial.all_ok is False and partial.ok_count == 2 and partial.total == 3,
+        detail=repr(partial),
+    )
+    _check(
+        "summarize_pack_results: failed member title is surfaced, not swallowed",
+        partial.failed_titles == ("Docker",),
+        detail=repr(partial.failed_titles),
+    )
+
+    none_ok = summarize_pack_results([("A", fail), ("B", fail)])
+    _check(
+        "summarize_pack_results: every member fails -> all_ok FALSE + both surfaced",
+        none_ok.all_ok is False and none_ok.failed_titles == ("A", "B"),
+        detail=repr(none_ok),
+    )
+
+    empty = summarize_pack_results([])
+    _check(
+        "summarize_pack_results: EMPTY results -> all_ok FALSE (nothing installed is NOT success)",
+        empty.all_ok is False and empty.ok_count == 0 and empty.total == 0,
+        detail=repr(empty),
+    )
+
+
 def main() -> int:
     _test_resolver_cases()
     _test_dev_pack_resolver_cases()
     _test_honesty_check()
     _test_deb_install_guard()
     _test_install_plan_action_kinds()
+    _test_pack_result_honesty()
 
     print("\n== Summary ==")
     if _FAILURES:

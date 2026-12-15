@@ -166,7 +166,10 @@ _VI: dict[str, str] = {
     "assistant.ui.button.install_pack": "Cài cả bộ (Dev Pack)",
     "assistant.ui.install_plan.pack_members_label": "Gồm: {members}",
     "assistant.ui.install.pack_running": "Đang cài {done}/{total}: {title}…",
-    "assistant.ui.install.pack_summary": "Kết quả Dev Pack: {ok}/{total} mục cài thành công.",
+    "assistant.ui.install.pack_summary_all_ok": "Đã cài xong cả bộ: {ok}/{total} mục đều thành công.",
+    "assistant.ui.install.pack_summary_partial": (
+        "Hoàn tất một phần: {ok}/{total} mục cài được; lỗi: {failed}."
+    ),
     "assistant.ui.install.pack_item_line": "[{status}] {title}: {message}",
     "assistant.ui.system.pack_empty": (
         "Bộ công cụ này chưa có mục nào để cài (catalog thiếu 'members' hợp lệ) "
@@ -316,7 +319,10 @@ _EN: dict[str, str] = {
     "assistant.ui.button.install_pack": "Install the whole pack (Dev Pack)",
     "assistant.ui.install_plan.pack_members_label": "Includes: {members}",
     "assistant.ui.install.pack_running": "Installing {done}/{total}: {title}…",
-    "assistant.ui.install.pack_summary": "Dev Pack result: {ok}/{total} items installed successfully.",
+    "assistant.ui.install.pack_summary_all_ok": "Whole pack installed: all {ok}/{total} items succeeded.",
+    "assistant.ui.install.pack_summary_partial": (
+        "Partially completed: {ok}/{total} items installed; failed: {failed}."
+    ),
     "assistant.ui.install.pack_item_line": "[{status}] {title}: {message}",
     "assistant.ui.system.pack_empty": (
         "This pack has no items to install (catalog is missing a valid "

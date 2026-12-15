@@ -37,6 +37,7 @@ import shutil
 import tempfile
 import urllib.error
 import urllib.request
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
@@ -44,7 +45,14 @@ from urllib.parse import urlparse
 
 from namios_security import ExecPolicyError, run_argv
 
-__all__ = ["InstallResult", "install_package", "install_deb_from_url", "is_official_https_url"]
+__all__ = [
+    "InstallResult",
+    "PackSummary",
+    "install_package",
+    "install_deb_from_url",
+    "is_official_https_url",
+    "summarize_pack_results",
+]
 
 #: Cài qua mạng (tải gói/image Flatpak) có thể lâu hơn hành động antoan
 #: thường (120s) — cho rộng hơn, đồng thời vẫn bao trùm thời gian người dùng
@@ -65,6 +73,39 @@ class InstallResult:
 
     success: bool
     message: str
+
+
+@dataclass(frozen=True)
+class PackSummary:
+    """Trạng thái TỔNG HỢP TRUNG THỰC khi cài một "Dev Pack" (nhiều app con) —
+    xem ``summarize_pack_results``. Tách khỏi ``ui.py`` (phụ thuộc Qt) để
+    TEST ĐƯỢC bất biến "một món lỗi KHÔNG BAO GIỜ bị báo thành công" mà không
+    cần Qt/màn hình."""
+
+    all_ok: bool
+    ok_count: int
+    total: int
+    failed_titles: tuple[str, ...]
+
+
+def summarize_pack_results(results: Sequence[tuple[str, InstallResult]]) -> PackSummary:
+    """Gộp kết quả cài TỪNG app con của một "Dev Pack" thành MỘT trạng thái
+    TRUNG THỰC cho UI vẽ hộp thoại kết quả.
+
+    ``all_ok`` CHỈ ``True`` khi có ÍT NHẤT MỘT món VÀ MỌI món đều
+    ``InstallResult.success`` — một danh sách RỖNG (chưa cài được gì) KHÔNG
+    BAO GIỜ là thành công (``total == 0`` -> ``all_ok == False``), để không
+    bao giờ hiện "Cài đặt thành công" khi thực tế chưa cài gì. ``failed_titles``
+    giữ ĐẦY ĐỦ tên MỌI món lỗi — caller PHẢI nêu rõ danh sách này, KHÔNG được
+    nuốt im lặng một món thất bại (nguyên tắc "no fake success" của NaMiOS)."""
+
+    total = len(results)
+    ok_count = sum(1 for _title, result in results if result.success)
+    failed_titles = tuple(title for title, result in results if not result.success)
+    all_ok = total > 0 and ok_count == total
+    return PackSummary(
+        all_ok=all_ok, ok_count=ok_count, total=total, failed_titles=failed_titles
+    )
 
 
 def _which(name: str) -> str | None:

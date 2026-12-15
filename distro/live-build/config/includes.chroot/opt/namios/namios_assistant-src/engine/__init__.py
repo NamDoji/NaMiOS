@@ -62,9 +62,11 @@ from namios_assistant.engine.classify import (
 )
 from namios_assistant.engine.installer import (
     InstallResult,
+    PackSummary,
     install_deb_from_url,
     install_package,
     is_official_https_url,
+    summarize_pack_results,
 )
 from namios_assistant.engine.knowledge_base import KBEntry, KBMatch, KnowledgeBase
 from namios_assistant.engine.ocr import OcrResult, ocr_image
@@ -113,9 +115,11 @@ __all__ = [
     "all_apps",
     "all_drivers",
     "InstallResult",
+    "PackSummary",
     "install_package",
     "install_deb_from_url",
     "is_official_https_url",
+    "summarize_pack_results",
     "KBEntry",
     "KBMatch",
     "KnowledgeBase",

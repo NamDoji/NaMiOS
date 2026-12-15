@@ -65,6 +65,7 @@ from namios_assistant.engine import (
     install_deb_from_url,
     install_package,
     ocr_image,
+    summarize_pack_results,
 )
 from namios_assistant.engine.related_tools import RELATED_TOOLS, RelatedTool
 from namios_assistant.engine.suggestions import starter_suggestions
@@ -802,8 +803,12 @@ class AssistantWindow(QMainWindow):
         button.setEnabled(True)
         button.setText(t("assistant.ui.button.install_pack", lang=self._lang))
 
-        ok_count = sum(1 for _title, result in results if result.success)
-        total = len(results)
+        # Gộp kết quả TRUNG THỰC qua ``summarize_pack_results`` (hàm THUẦN,
+        # không Qt — xem ``engine/installer.py``): chỉ ALL-OK mới là "đã cài
+        # xong"; CHỈ MỘT món lỗi (hoặc danh sách rỗng, chưa cài được gì) ->
+        # "Hoàn tất một phần", KHÔNG BAO GIỜ báo thành công khi còn món lỗi
+        # (nguyên tắc "no fake success" của NaMiOS, bug TC-09-02).
+        summary_data = summarize_pack_results(results)
         lines = [
             t(
                 "assistant.ui.install.pack_item_line",
@@ -814,9 +819,23 @@ class AssistantWindow(QMainWindow):
             )
             for title, result in results
         ]
-        summary = t("assistant.ui.install.pack_summary", lang=self._lang, ok=ok_count, total=total)
-        message = summary + "\n\n" + "\n\n".join(lines)
-        self._show_result_dialog(ok=(ok_count == total), message=message)
+        if summary_data.all_ok:
+            summary = t(
+                "assistant.ui.install.pack_summary_all_ok",
+                lang=self._lang,
+                ok=summary_data.ok_count,
+                total=summary_data.total,
+            )
+        else:
+            summary = t(
+                "assistant.ui.install.pack_summary_partial",
+                lang=self._lang,
+                ok=summary_data.ok_count,
+                total=summary_data.total,
+                failed=", ".join(summary_data.failed_titles) or "(không rõ)",
+            )
+        message = summary + ("\n\n" + "\n\n".join(lines) if lines else "")
+        self._show_result_dialog(ok=summary_data.all_ok, message=message)
 
     def _show_result_dialog(self, *, ok: bool, message: str) -> None:
         """Hộp thoại kết quả cài đặt dùng chung — cho CẢ cài đơn
