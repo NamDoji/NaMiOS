@@ -163,32 +163,48 @@ def g_star(d, gold):
 
 
 def g_calendar(d, accent):
+    """Tờ lịch tháng (app Lịch) — CHỦ Ý khác hẳn mặt trời-tia của app Trợ lý.
+
+    Ngôn ngữ VUÔNG–LƯỚI (không toả tia): trang trắng bo góc + thanh tiêu đề màu
+    app (bo góc trên, phẳng dưới) + 2 vòng treo lịch straddle mép trên + lưới ô
+    ngày 3×2, tô 1 ô VÀNG Đông Sơn = ngày lễ/giỗ/hôm nay (nét Việt). Giữ cùng họ
+    với bộ nhờ nền ô bo + vành chấm/motif Đông Sơn của tile phía sau (vẽ riêng).
+    Vẽ TẤT CẢ lên layer glyph theo đúng z-order rồi trả None (không cần overlay).
+    """
+    gold = (232, 182, 74)  # vàng Đông Sơn, cùng tông với mặt trời thương hiệu
+    ring_col = (226, 230, 238, 255)
     s = E * 1.66
-    x0, y0 = C - s / 2, C - s / 2
+    # dịch trang xuống chút để chừa chỗ cho vòng treo phía trên
+    x0, y0 = C - s / 2, C - s / 2 + E * 0.06
     rad = s * 0.12
+    # 1) trang lịch trắng
     _rr(d, [x0, y0, x0 + s, y0 + s], rad, fill=WH)
-    band = s * 0.30
-    top = Image.new("RGBA", (WORK, WORK), (0, 0, 0, 0))
-    td = ImageDraw.Draw(top)
-    _rr(td, [x0, y0, x0 + s, y0 + s], rad, fill=accent + (255,))
-    td.rectangle([x0, y0 + band, x0 + s, y0 + s], fill=(0, 0, 0, 0))
-    # rings
+    # 2) thanh tiêu đề màu app: bo góc TRÊN, phẳng DƯỚI
+    band = s * 0.26
+    _rr(d, [x0, y0, x0 + s, y0 + band], rad, fill=accent + (255,))
+    d.rectangle([x0, y0 + band - rad, x0 + s, y0 + band], fill=accent + (255,))
+    # 3) 2 vòng treo lịch vắt qua mép trên
     for rx in (x0 + s * 0.3, x0 + s * 0.7):
-        d.rounded_rectangle([rx - s * 0.03, y0 - s * 0.07,
-                             rx + s * 0.03, y0 + s * 0.09],
-                            radius=s * 0.03, fill=(210, 214, 222, 255))
-    # số ngày
-    try:
-        fnt = ImageFont.truetype(FONT_BOLD, int(s * 0.44))
-    except Exception:
-        fnt = ImageFont.load_default()
-    d2 = None
-    txt = "12"
-    bb = d.textbbox((0, 0), txt, font=fnt)
-    tw, th2 = bb[2] - bb[0], bb[3] - bb[1]
-    d.text((C - tw / 2 - bb[0], y0 + band + (s - band) / 2 - th2 / 2 - bb[1]),
-           txt, font=fnt, fill=accent + (255,))
-    return top
+        d.rounded_rectangle([rx - s * 0.035, y0 - s * 0.11,
+                             rx + s * 0.035, y0 + s * 0.06],
+                            radius=s * 0.035, fill=ring_col)
+    # 4) lưới ô ngày (3 cột × 2 hàng) trong thân trắng; 1 ô vàng = ngày lễ Việt
+    cols, rows = 3, 2
+    bx0, bx1 = x0 + s * 0.14, x0 + s * 0.86
+    by0, by1 = y0 + band + s * 0.14, y0 + s - s * 0.14
+    gx = (bx1 - bx0) * 0.16
+    gy = (by1 - by0) * 0.22
+    cw = (bx1 - bx0 - gx * (cols - 1)) / cols
+    ch = (by1 - by0 - gy * (rows - 1)) / rows
+    hi = (0, 1)  # (hàng, cột) ô tô vàng
+    for r in range(rows):
+        for c in range(cols):
+            cx0 = bx0 + c * (cw + gx)
+            cy0 = by0 + r * (ch + gy)
+            fill = gold + (255,) if (r, c) == hi else accent + (235,)
+            d.rounded_rectangle([cx0, cy0, cx0 + cw, cy0 + ch],
+                                radius=min(cw, ch) * 0.3, fill=fill)
+    return None
 
 
 def g_globe(d, accent):
