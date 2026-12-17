@@ -1,0 +1,71 @@
+# NaMiOS — firmware/microcode BỔ SUNG cho phần cứng laptop/PC thật (Tổ 4,
+# deep-dive tương thích phần cứng). File NÀY chỉ thêm PHẦN CÒN THIẾU so với
+# 0150-system-firmware.list.chroot — KHÔNG lặp lại gói đã có ở 0150
+# (firmware-linux-free/-nonfree, firmware-misc-nonfree, firmware-iwlwifi,
+# firmware-realtek, firmware-atheros, firmware-brcm80211, firmware-mediatek,
+# firmware-amd-graphics, firmware-sof-signed, wireless-regdb). Đã đọc 0150 +
+# 0160 + 0180 trước khi viết, không trùng tên.
+#
+# KỶ LUẬT TÊN GÓI (giống mọi *.list.chroot khác trong repo):
+#   verified_on_host: NO — môi trường viết file này KHÔNG có mirror apt trixie
+#   nên KHÔNG chạy `apt-cache show` được. Hai lớp an toàn:
+#     (1) ci-build pre-validate của repo drop tên sai trước `lb build` (xem
+#         header 0150) → tên sai KHÔNG làm gãy build;
+#     (2) các tên CHƯA chắc chắn (đợt reorg firmware của trixie tách
+#         firmware-misc-nonfree) để Ở DẠNG COMMENT (#...) — live-build BỎ QUA
+#         dòng comment, nên tuyệt đối không gãy build; người build XÁC NHẬN
+#         bằng `apt-cache show <tên>` trên build host rồi BỎ # để bật.
+#   => fail-safe tuyệt đối: thà thiếu một firmware (ghi rõ để bật sau) còn hơn
+#      gãy `lb build`.
+
+# -----------------------------------------------------------------------------
+# 1) CPU MICROCODE — khe hở THẬT, giá trị cao (0150 chỉ có firmware thiết bị,
+#    KHÔNG có microcode CPU). Microcode được nạp lúc boot, vá ERRATA CPU +
+#    giảm thiểu lỗ hổng suy đoán (Spectre/MDS/…) → vừa ỔN ĐỊNH vừa BẢO MẬT.
+#    Thuộc kho non-free-firmware (đã bật ở auto/config, xem 0150). Tên gói
+#    ổn định lâu đời trên Debian → để ACTIVE.
+#    (apt chỉ cài gói khớp CPU; cài cả hai trên ISO đa-phần-cứng là chuẩn.)
+# -----------------------------------------------------------------------------
+intel-microcode
+amd64-microcode
+
+# -----------------------------------------------------------------------------
+# 2) WiFi/Bluetooth còn thiếu — các chip phổ biến trên laptop/USB-dongle ở VN
+#    mà 0150 (iwlwifi/realtek/atheros/brcm80211/mediatek) CHƯA phủ. Tên gói
+#    ổn định lâu đời → ACTIVE.
+# -----------------------------------------------------------------------------
+# firmware-ath9k-htc: USB WiFi Atheros AR9271/AR7010 (rất nhiều dongle rẻ ở VN).
+firmware-ath9k-htc
+# firmware-ti-connectivity: WiFi/BT Texas Instruments WiLink (một số máy cũ/SBC).
+firmware-ti-connectivity
+# firmware-libertas: WiFi Marvell Libertas (laptop/USB cũ).
+firmware-libertas
+# firmware-zd1211: USB WiFi ZyDAS ZD1211 (dongle phổ thông).
+firmware-zd1211
+# bluez-firmware: firmware Bluetooth Broadcom (BCM203x/STLC2300…) — bluez ở
+# 0180 là STACK, gói này là FIRMWARE adapter BT, khác nhau, không trùng.
+bluez-firmware
+
+# -----------------------------------------------------------------------------
+# 3) GPU firmware BỔ SUNG — CHƯA chắc tên trong trixie (đợt reorg tách
+#    firmware-misc-nonfree thành nhiều gói nhỏ; 0150 đã có misc-nonfree +
+#    amd-graphics + sof-signed). ĐỂ COMMENT, người build xác nhận rồi bỏ #.
+#    Lý do giữ lại ở đây: nếu trixie ĐÃ tách firmware Intel GPU (GuC/HuC) ra
+#    khỏi misc-nonfree thì cần tên tách; nếu CHƯA tách thì misc-nonfree (0150)
+#    đã phủ → không cần. Xác nhận bằng `apt-cache show` cái nào tồn tại.
+# -----------------------------------------------------------------------------
+# Intel GPU (i915 GuC/HuC) — thử tên tách nếu có trong trixie:
+#firmware-intel-graphics
+# Intel audio/khác tách ra (sof-signed ở 0150 đã phủ DSP audio chính):
+#firmware-intel-sound
+#firmware-intel-misc
+# NVIDIA: GSP firmware cho driver MỞ nouveau trên GPU Turing+ (KHÔNG phải
+# driver proprietary — proprietary nằm ngoài phạm vi, cần DKMS/nonfree). Tên
+# trong trixie có thể là một trong hai dưới đây — xác nhận cái nào tồn tại:
+#firmware-nvidia-graphics
+#firmware-nvidia-gsp
+# Qualcomm/Snapdragon (một số laptop x86 dùng WiFi ath11k/ath12k cần firmware
+# qcom tách riêng) — xác nhận tên trên build host:
+#firmware-qcom-soc
+# Một số thiết bị Samsung (laptop/ổ) cần firmware riêng — xác nhận nếu cần:
+#firmware-samsung

@@ -182,3 +182,77 @@ hoặc policy preference) một cách additive, kèm comment giải thích và
 - Session/ép-GL: hook 0400 (Live) và hook 0420 (máy đã cài) nêu ở §Bối cảnh.
 - **KHÔNG** sửa `kwinrc` / compositor để "thử chữa" lỗi này (luật sprint:
   không đoán rủi ro compositor; lỗi ở phía client Firefox, không phải KWin).
+
+### Làm sâu chẩn đoán (Tổ 4 — 17/12/2026): xét nghiệm QUYẾT ĐỊNH treo-mềm vs crash + cách tái hiện tất định
+
+Bổ sung (ADDITIVE — không thay phần trên) ba thứ còn thiếu để vòng boot-test
+sau KẾT LUẬN được thủ phạm thay vì chỉ "nhiều khả năng". `verified_on_host: NO.`
+
+**(A) Tái hiện TẤT ĐỊNH thay vì chờ "~1h" ngẫu nhiên.** Dùng `rtcwake` để ngủ
+đúng 1 giờ rồi tự đánh thức (bỏ được yếu tố "không phải lúc nào cũng gặp" khi
+test): mở Firefox + vài tab có nội dung động/video, rồi chạy
+
+```sh
+sudo rtcwake -m mem -s 3600     # suspend-to-RAM, tự thức sau 3600s
+# (máy không hỗ trợ -m mem thì thử -m freeze; không có rtcwake thì gập nắp 1h)
+```
+
+Sau khi thức, thử bấm/cuộn Firefox NGAY — nếu treo thì chạy tiếp (B)/(C).
+
+**(B) Xét nghiệm QUYẾT ĐỊNH "treo GPU process (mềm)" — vừa chẩn đoán vừa là
+cách thoát KHÔNG phải tắt cả trình duyệt.** Firefox **tự khởi động lại GPU
+process khi nó CRASH**, nhưng **KHÔNG có watchdog cho trường hợp GPU process
+TREO MỀM (hang, không crash)** — đây chính là lỗ hổng khớp triệu chứng. Vì
+vậy, ÉP GPU process crash một cách có kiểm soát sẽ (1) chứng minh thủ phạm là
+GPU process chứ không phải tiến trình cha, và (2) khôi phục Firefox NGAY mà
+không mất phiên/không phải "tắt đi vào lại":
+
+```sh
+# Lấy PID GPU process: about:support > "GPUProcessPid", hoặc:
+pgrep -af 'firefox-esr.*-contentproc.*tab' >/dev/null  # tham khảo
+ps -C firefox-esr -o pid,ppid,stat,wchan:24,args | grep -i 'gpu\|GPU'
+kill -ABRT <GPUProcessPid>     # ép crash CÓ KIỂM SOÁT (Firefox sẽ tái tạo nó)
+```
+
+→ Nếu cửa sổ Firefox **phản hồi lại NGAY** sau `kill -ABRT` = xác nhận
+**"GPU process treo mềm sau resume"** (ứng viên M1 đúng). Nếu KHÔNG cải thiện
+= không phải GPU process → chuyển sang (C).
+
+**(C) Phân biệt treo-GPU với "tiến trình CHA kẹt I/O X11/DPMS" (giả thuyết
+phụ ở §Giả thuyết).** Soi tiến trình CHA đang ngủ ở đâu trong kernel:
+
+```sh
+PP=$(pgrep -o firefox-esr)                 # PID tiến trình cha (cũ nhất)
+cat /proc/$PP/wchan; echo                   # hàm kernel đang chờ (vd ep_poll, 0 nếu chạy)
+sudo cat /proc/$PP/stack 2>/dev/null        # stack kernel (cần quyền) — chờ ở GL/DRM hay socket?
+ps -o pid,stat,wchan:32,args -p $PP         # STAT 'D' = ngủ không ngắt được (thường I/O/driver)
+```
+
+→ `wchan` trỏ tới `drm`/`i915`/`dma_fence_wait`/`ttm` + STAT `D` quanh mốc
+resume = mất ngữ cảnh GL ở tầng driver (nghiêng M1/M3). `wchan` trỏ
+`unix_stream_read`/`ep_poll` (đợi socket `$DISPLAY`) = giả thuyết phụ X11, KHÔNG
+phải GPU → KHÔNG áp M1/M2 (sẽ vá nhầm).
+
+**(D) Siết quy kết tầng kernel/driver (làm rõ khi nào thuộc M3, ngoài team
+app).** Kiểm đếm GPU-reset của driver KMS quanh mốc resume:
+
+```sh
+dmesg -T | grep -iE 'gpu reset|ring .* timeout|\*ERROR\*|drm:.*hang|amdgpu:.*reset|i915:.*reset'
+ls -1 /sys/class/drm/                        # xác định card (card0…) + driver
+# i915: cat /sys/kernel/debug/dri/0/i915_gpu_info 2>/dev/null | head   (cần debugfs mount)
+```
+
+→ Có dòng "GPU reset/hang" ĐÚNG sau timestamp resume = lỗi driver/kernel (M3),
+**không vá ở Firefox** — nâng cho đội kernel/driver (U13-01). Nếu Firefox treo
+NHƯNG dmesg SẠCH (không reset) = nghiêng "GPU process treo mềm ở userspace"
+(M1), không phải lỗi kernel.
+
+**Hệ quả cho bản vá (vẫn CHƯA áp — chờ boot-test chốt bằng B/C/D):**
+nếu (B) xác nhận treo-mềm-GPU-process, ứng viên vá ÍT hồi quy nhất KHÔNG phải
+`gfx.webrender.software=true` (hồi quy diện rộng, xem bảng M1) mà là **tài
+liệu hoá thao tác `kill -ABRT <GPUProcessPid>` như cách thoát tức thời** cho
+support/người dùng, trong khi chờ bản vá driver thượng nguồn — đây là biện
+pháp *không đổi mặc định cho ai*, đúng tinh thần additive/fail-safe. Chỉ cân
+nhắc đổi preference (M1/M2) nếu boot-test cho thấy lỗi xảy ra THƯỜNG XUYÊN
+trên phần cứng mục tiêu, và khi đó ship dưới dạng drop-in `policies.json`/
+`user.js` additive, có comment, `verified_on_host: NO` tới vòng kế tiếp.
