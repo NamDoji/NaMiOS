@@ -1,7 +1,7 @@
 {
   "version": 1,
   "source_note_vi": "Kho TÁC VỤ DESKTOP đã kiểm duyệt cho Trợ lý NaMiOS — mỗi entry là một việc người dùng hay hỏi 'làm sao để…' trên máy (đổi giao diện, kết nối Wi-Fi, đổi mật khẩu…) kèm hướng dẫn ngắn + MỘT nút bấm mở ĐÚNG trang cài đặt/công cụ để làm việc đó. Cùng nguyên tắc CHỐNG BỊA với software_catalog.json/driver_catalog.json: Trợ lý CHỈ được chạy đúng 'exec' (argv TĨNH) có trong file này — KHÔNG BAO GIỜ để mô hình AI tự chế ra một lệnh. Thêm tác vụ mới: nối vào mảng 'tasks', mỗi entry PHẢI có action.exec là argv array KHÔNG rỗng và action.kind ∈ {settings, app, script}. 'exec' phải là lệnh THẬT trên NaMiOS (Plasma 6.3 / KDE): kcmshell6 kcm_* cho trang cài đặt, hoặc đường dẫn tuyệt đối tới công cụ NaMi đã có. Mọi phần tử argv là TĨNH — văn bản người dùng gõ KHÔNG BAO GIỜ chảy vào exec (xem engine/task_catalog.py).",
-  "verify_note_vi": "CẦN KIỂM CHỨNG TRÊN MÁY THẬT (Plasma 6.3) vài id sau — nếu sai, sửa đúng id của bản phát hành đang dùng: (1) 'fcitx5-configtool' (bộ gõ) phụ thuộc gói fcitx5-configtool có được cài không; (2) 'kcm_keys' (phím tắt toàn cục) — Plasma 6 có thể dùng id khác; (3) 'kcm_kwin_effects' (hiệu ứng desktop); (4) 'kcm_autostart' (khởi động cùng hệ thống); (5) 'kcm_fontinst' (Quản lý/cài phông chữ — tác vụ 'fontmanage', KHÁC 'kcm_fonts' của tác vụ đổi cỡ chữ) có thể mang id khác tuỳ bản Plasma 6 — nhưng đi qua wrapper namios-open-setting fail-safe nên nếu lệch id vẫn mở về Cài đặt chính, không chết nút. LƯU Ý: KHÔNG dùng 'kcm_wallpaper' vì Plasma 6 KHÔNG có KCM hình nền độc lập (hình nền cấu hình qua containment/chuột-phải-desktop) — tác vụ 'wallpaper' dùng Bảng điều khiển Cá nhân hoá của NaMi (đã xác minh có thật trong engine/related_tools.py) làm điểm vào an toàn. Các kcm còn lại là module chuẩn của Plasma 6.",
+  "verify_note_vi": "CẦN KIỂM CHỨNG TRÊN MÁY THẬT (Plasma 6.3) vài id sau — nếu sai, sửa đúng id của bản phát hành đang dùng: (1) 'fcitx5-configtool' (bộ gõ) phụ thuộc gói fcitx5-configtool có được cài không; (2) 'kcm_keys' (phím tắt toàn cục) — Plasma 6 có thể dùng id khác; (3) 'kcm_kwin_effects' (hiệu ứng desktop); (4) 'kcm_autostart' (khởi động cùng hệ thống); (5) 'kcm_fontinst' (Quản lý/cài phông chữ — tác vụ 'fontmanage', KHÁC 'kcm_fonts' của tác vụ đổi cỡ chữ) có thể mang id khác tuỳ bản Plasma 6 — nhưng đi qua wrapper namios-open-setting fail-safe nên nếu lệch id vẫn mở về Cài đặt chính, không chết nút. LƯU Ý: KHÔNG dùng 'kcm_wallpaper' vì Plasma 6 KHÔNG có KCM hình nền độc lập (hình nền cấu hình qua containment/chuột-phải-desktop) — tác vụ 'wallpaper' dùng Bảng điều khiển Cá nhân hoá của NaMi (đã xác minh có thật trong engine/related_tools.py) làm điểm vào an toàn. Các kcm còn lại là module chuẩn của Plasma 6. THÊM 17/12/2026 (Tổ 2 — AI Trợ lý): các id KCM mới 'kcm_colors'/'kcm_icons'/'kcm_cursortheme'/'kcm_virtualdesktops'/'kcm_baloofile' (cần gói baloo)/'kcm_workspace' (Hành vi chung) là module chuẩn Plasma 6 nhưng VẪN cần xác minh trên máy thật — đều đi qua wrapper namios-open-setting fail-safe nên lệch id vẫn mở về Cài đặt chính, không chết nút. Ba tác vụ kind=app mới ('plasma-systemmonitor'/'konsole'/'kcalc') đã xác nhận có trong package-lists (0100-desktop-kde / 0110-desktop-familiar).",
   "tasks": [
     {
       "id": "appearance",
@@ -1140,6 +1140,293 @@
         "exec": [
           "/usr/local/bin/namios-open-setting",
           "kcm_kscreen"
+        ],
+        "kind": "settings"
+      }
+    },
+    {
+      "id": "taskmanager",
+      "title_vi": "Trình theo dõi hệ thống (máy chạy chậm / tắt ứng dụng treo)",
+      "keywords": [
+        "quản lý tiến trình",
+        "quan ly tien trinh",
+        "task manager",
+        "máy chạy chậm",
+        "may chay cham",
+        "máy chạy nặng",
+        "may chay nang",
+        "treo ứng dụng",
+        "treo ung dung",
+        "tắt ứng dụng treo",
+        "tat ung dung treo",
+        "ứng dụng không phản hồi",
+        "ung dung khong phan hoi",
+        "theo dõi hệ thống",
+        "theo doi he thong",
+        "system monitor",
+        "xem cpu ram",
+        "giám sát cpu",
+        "giam sat cpu"
+      ],
+      "steps_vi": [
+        "Mở Trình theo dõi hệ thống bằng nút bên dưới.",
+        "Xem ứng dụng/tiến trình nào đang chiếm nhiều CPU hoặc RAM.",
+        "Chọn tiến trình đang treo rồi bấm Kết thúc (End/Kill) để buộc tắt nó."
+      ],
+      "action": {
+        "label_vi": "Mở Trình theo dõi hệ thống",
+        "exec": [
+          "plasma-systemmonitor"
+        ],
+        "kind": "app"
+      }
+    },
+    {
+      "id": "terminal",
+      "title_vi": "Mở Terminal (dòng lệnh)",
+      "keywords": [
+        "terminal",
+        "dòng lệnh",
+        "dong lenh",
+        "konsole",
+        "command line",
+        "cửa sổ lệnh",
+        "cua so lenh",
+        "chạy lệnh",
+        "chay lenh",
+        "mở terminal",
+        "mo terminal",
+        "cmd",
+        "shell"
+      ],
+      "steps_vi": [
+        "Mở Terminal (Konsole) bằng nút bên dưới.",
+        "Gõ lệnh cần chạy rồi nhấn Enter.",
+        "Mẹo: nhiều hướng dẫn trong Trợ lý có lệnh bắt đầu bằng sudo — máy sẽ hỏi mật khẩu của bạn khi chạy."
+      ],
+      "action": {
+        "label_vi": "Mở Terminal (Konsole)",
+        "exec": [
+          "konsole"
+        ],
+        "kind": "app"
+      }
+    },
+    {
+      "id": "calculator",
+      "title_vi": "Máy tính (tính toán)",
+      "keywords": [
+        "máy tính bỏ túi",
+        "may tinh bo tui",
+        "máy tính cầm tay",
+        "may tinh cam tay",
+        "tính toán",
+        "tinh toan",
+        "calculator",
+        "kcalc",
+        "bàn tính",
+        "ban tinh",
+        "phép tính",
+        "phep tinh",
+        "công cụ tính toán",
+        "cong cu tinh toan"
+      ],
+      "steps_vi": [
+        "Mở Máy tính bằng nút bên dưới.",
+        "Nhập phép tính cần tính.",
+        "Chuyển chế độ (khoa học/thống kê) trong menu nếu cần tính nâng cao."
+      ],
+      "action": {
+        "label_vi": "Mở Máy tính",
+        "exec": [
+          "kcalc"
+        ],
+        "kind": "app"
+      }
+    },
+    {
+      "id": "colorscheme",
+      "title_vi": "Đổi màu sắc giao diện",
+      "keywords": [
+        "màu sắc",
+        "mau sac",
+        "bảng màu",
+        "bang mau",
+        "color scheme",
+        "đổi màu giao diện",
+        "doi mau giao dien",
+        "tông màu",
+        "tong mau",
+        "chủ đề màu",
+        "chu de mau",
+        "màu nền cửa sổ",
+        "mau nen cua so"
+      ],
+      "steps_vi": [
+        "Mở Cài đặt → Màu sắc (Colors).",
+        "Chọn một bảng màu có sẵn (sáng/tối) hoặc tạo bảng màu riêng.",
+        "Bấm Áp dụng; một số ứng dụng cần mở lại để thấy thay đổi."
+      ],
+      "action": {
+        "label_vi": "Mở cài đặt Màu sắc",
+        "exec": [
+          "/usr/local/bin/namios-open-setting",
+          "kcm_colors"
+        ],
+        "kind": "settings"
+      }
+    },
+    {
+      "id": "icontheme",
+      "title_vi": "Đổi bộ biểu tượng (icon)",
+      "keywords": [
+        "bộ biểu tượng",
+        "bo bieu tuong",
+        "bộ icon",
+        "bo icon",
+        "đổi icon",
+        "doi icon",
+        "icon theme",
+        "biểu tượng ứng dụng",
+        "bieu tuong ung dung",
+        "thay biểu tượng",
+        "thay bieu tuong"
+      ],
+      "steps_vi": [
+        "Mở Cài đặt → Biểu tượng (Icons).",
+        "Chọn bộ biểu tượng bạn thích.",
+        "Bấm Áp dụng để đổi toàn bộ biểu tượng hệ thống."
+      ],
+      "action": {
+        "label_vi": "Mở cài đặt Biểu tượng",
+        "exec": [
+          "/usr/local/bin/namios-open-setting",
+          "kcm_icons"
+        ],
+        "kind": "settings"
+      }
+    },
+    {
+      "id": "cursortheme",
+      "title_vi": "Đổi con trỏ chuột (hình dạng / kích thước)",
+      "keywords": [
+        "hình con trỏ",
+        "hinh con tro",
+        "cursor",
+        "mũi tên chuột",
+        "mui ten chuot",
+        "đổi con trỏ",
+        "doi con tro",
+        "kích thước con trỏ",
+        "kich thuoc con tro",
+        "con trỏ to",
+        "con tro to",
+        "con trỏ nhỏ",
+        "con tro nho"
+      ],
+      "steps_vi": [
+        "Mở Cài đặt → Con trỏ chuột (Cursors).",
+        "Chọn bộ con trỏ và kích thước mong muốn.",
+        "Bấm Áp dụng; đăng xuất/đăng nhập lại nếu con trỏ chưa đổi ở mọi nơi."
+      ],
+      "action": {
+        "label_vi": "Mở cài đặt Con trỏ",
+        "exec": [
+          "/usr/local/bin/namios-open-setting",
+          "kcm_cursortheme"
+        ],
+        "kind": "settings"
+      }
+    },
+    {
+      "id": "virtualdesktops",
+      "title_vi": "Màn hình ảo (virtual desktop)",
+      "keywords": [
+        "màn hình ảo",
+        "man hinh ao",
+        "desktop ảo",
+        "desktop ao",
+        "virtual desktop",
+        "nhiều desktop",
+        "nhieu desktop",
+        "không gian làm việc",
+        "khong gian lam viec",
+        "thêm màn hình ảo",
+        "them man hinh ao"
+      ],
+      "steps_vi": [
+        "Mở Cài đặt → Màn hình ảo (Virtual Desktops).",
+        "Bấm Thêm để tạo thêm không gian làm việc.",
+        "Dùng tổ hợp phím (thường Ctrl+F1/F2…) hoặc bánh xe chuột trên nền desktop để chuyển qua lại."
+      ],
+      "action": {
+        "label_vi": "Mở cài đặt Màn hình ảo",
+        "exec": [
+          "/usr/local/bin/namios-open-setting",
+          "kcm_virtualdesktops"
+        ],
+        "kind": "settings"
+      }
+    },
+    {
+      "id": "filesearch",
+      "title_vi": "Tìm kiếm tệp / Lập chỉ mục (Baloo)",
+      "keywords": [
+        "tìm kiếm tệp",
+        "tim kiem tep",
+        "lập chỉ mục",
+        "lap chi muc",
+        "baloo",
+        "tìm file nhanh",
+        "tim file nhanh",
+        "chỉ mục tệp",
+        "chi muc tep",
+        "tìm kiếm không ra",
+        "tim kiem khong ra",
+        "bật tìm kiếm tệp",
+        "bat tim kiem tep"
+      ],
+      "steps_vi": [
+        "Mở Cài đặt → Tìm kiếm tệp (File Search / Baloo).",
+        "Bật lập chỉ mục để tìm tệp theo nội dung nhanh hơn, hoặc tắt nếu muốn đỡ tốn tài nguyên.",
+        "Thêm/loại thư mục khỏi phạm vi lập chỉ mục nếu cần."
+      ],
+      "action": {
+        "label_vi": "Mở cài đặt Tìm kiếm tệp",
+        "exec": [
+          "/usr/local/bin/namios-open-setting",
+          "kcm_baloofile"
+        ],
+        "kind": "settings"
+      }
+    },
+    {
+      "id": "clickbehavior",
+      "title_vi": "Nhấp đơn hay nhấp đúp để mở tệp",
+      "keywords": [
+        "nhấp đơn",
+        "nhap don",
+        "single click",
+        "double click",
+        "mở bằng một lần nhấp",
+        "mo bang mot lan nhap",
+        "click đơn",
+        "click don",
+        "click đúp",
+        "click dup",
+        "một lần nhấp để mở",
+        "mot lan nhap de mo"
+      ],
+      "steps_vi": [
+        "Mở Cài đặt → Hành vi chung (General Behavior).",
+        "Chọn 'Nhấp đúp để mở tệp/thư mục' (giống Windows) hoặc 'Nhấp đơn'.",
+        "Bấm Áp dụng; thay đổi có hiệu lực ngay trong trình quản lý tệp."
+      ],
+      "action": {
+        "label_vi": "Mở cài đặt Hành vi chung",
+        "exec": [
+          "/usr/local/bin/namios-open-setting",
+          "kcm_workspace"
         ],
         "kind": "settings"
       }

@@ -974,6 +974,213 @@
       ],
       "rollback_vi": "Các thao tác chép/đổi tên có thể hoàn tác bằng Ctrl+Z; tệp xoá vào Thùng rác khôi phục lại được cho tới khi đổ thùng rác.",
       "rollback_en": "Copy/rename actions can be undone with Ctrl+Z; files deleted to Trash can be restored until the Trash is emptied."
+    },
+    {
+      "id": "WINE-WINE32-MISSING",
+      "subsystem": "wine",
+      "related_tool_id": "nwine",
+      "keywords_vi": ["wine32 is missing", "thiếu wine32", "c0000135", "mọi app windows không khởi động", "mọi exe đều lỗi", "chạy exe báo lỗi khởi tạo", "rundll32 lỗi", "ngăn wine hỏng", "app windows mở lên tắt ngay"],
+      "keywords_en": ["wine32 is missing", "c0000135", "syswow64 rundll32", "every exe fails to start", "wine prefix broken", "windows app won't launch at all"],
+      "patterns": ["wine32\\s*is\\s*missing", "c0000135", "syswow64.{0,12}rundll32"],
+      "title_vi": "App Windows KHÔNG khởi động được, báo \"wine32 is missing\" / mã lỗi c0000135",
+      "title_en": "No Windows app will start, reports \"wine32 is missing\" / error code c0000135",
+      "cause_vi": "Lớp chạy phần mềm Windows (Wine) thiếu phần RUNTIME 32-BIT nên \"ngăn Wine\" (prefix) khởi tạo hỏng — khi đó gần như MỌI file .exe đều không chạy (không riêng một app). Đây là một sự cố ĐÃ BIẾT, không phải máy bạn hỏng; bản NaMiOS mới đã bó sẵn runtime Wine 32-bit để tránh lỗi này.",
+      "cause_en": "The Windows-compatibility layer (Wine) is missing its 32-BIT RUNTIME, so the Wine \"prefix\" initializes broken — then almost EVERY .exe fails to start (not just one app). This is a KNOWN issue, not your machine being broken; current NaMiOS bundles the 32-bit Wine runtime to avoid it.",
+      "fix_steps_vi": [
+        "Cập nhật NaMiOS lên bản mới nhất (runtime Wine 32-bit + Wine-Mono được cung cấp qua bản cập nhật) — xem mục \"Cách cập nhật hệ thống\".",
+        "Mở nRun (Chạy phần mềm Windows) bằng nút bên dưới và để nRun tạo lại ngăn Wine cho app; nếu ngăn cũ đã hỏng, xoá ngăn Wine đó rồi mở app lại từ đầu để tạo ngăn mới sạch.",
+        "Nếu app đó là phần mềm kế toán/thuế/ký số (MISA, HTKK, ký USB token): thành thật — Wine KHÔNG cấp được driver nhân Windows (USB token, SQL Server) nên nhiều phần mềm này không chạy đủ; ưu tiên bản WEB chính thức (AMIS, eTax, tra cứu hoá đơn điện tử).",
+        "Thành thật: ngay cả khi đã đủ runtime 32-bit, KHÔNG phải app Windows nào cũng chạy qua Wine — nếu vẫn không được, cân nhắc phần mềm thay thế chạy thẳng trên NaMiOS (xem \"Cách cài thêm phần mềm\")."
+      ],
+      "fix_steps_en": [
+        "Update NaMiOS to the latest build (the 32-bit Wine runtime + Wine-Mono ship via updates) — see \"How to update the system\".",
+        "Open nRun (Run Windows software) via the button below and let nRun recreate the Wine prefix for the app; if the old prefix is already broken, delete that Wine prefix and relaunch the app so a clean one is created.",
+        "If that app is accounting/tax/digital-signing software (MISA, HTKK, USB-token signing): honestly — Wine CANNOT provide Windows kernel drivers (USB token, SQL Server), so many of these won't fully run; prefer the official WEB version (AMIS, eTax, e-invoice lookup).",
+        "Honestly: even with the 32-bit runtime present, not every Windows app runs under Wine — if it still won't, consider a replacement that runs natively on NaMiOS (see \"How to install new software\")."
+      ],
+      "rollback_vi": "Mỗi app Windows nằm trong một ngăn Wine riêng; xoá ngăn đó là gỡ sạch, KHÔNG ảnh hưởng NaMiOS hay app khác. Cập nhật hệ thống không xoá dữ liệu cá nhân của bạn.",
+      "rollback_en": "Each Windows app lives in its own Wine prefix; deleting it removes it cleanly and doesn't affect NaMiOS or other apps. Updating the system does not delete your personal data."
+    },
+    {
+      "id": "WINE-DOTNET-RUNTIME",
+      "subsystem": "wine",
+      "related_tool_id": "nwine",
+      "keywords_vi": ["wine mono is not installed", "cần cài .net", "app .net không chạy", "mono runtime not found", "you must install .net", "phần mềm dùng .net framework", "htkk không mở được", "ilspy"],
+      "keywords_en": ["wine mono is not installed", "you must install .net to run this application", ".net framework", "mono runtime not found", "need to install .net"],
+      "patterns": ["wine\\s*mono\\s*is\\s*not\\s*installed", "you must install\\s*\\.?net", "mono runtime not found"],
+      "title_vi": "App .NET báo \"cần cài .NET\" / \"Wine Mono is not installed\" khi chạy qua Wine",
+      "title_en": "A .NET app reports \"need to install .NET\" / \"Wine Mono is not installed\" under Wine",
+      "cause_vi": "Phần mềm viết bằng .NET cần một bộ chạy .NET bên trong Wine. NaMiOS bó sẵn Wine-Mono — bộ này phủ .NET FRAMEWORK (phổ biến ở phần mềm cũ của Việt Nam, vd HTKK, KeePass 2.x) nhưng KHÔNG phủ .NET Core / .NET 5–8 (đời mới hơn). Phân biệt đúng loại .NET mới biết app có cơ hội chạy hay không.",
+      "cause_en": "A .NET program needs a .NET runtime inside Wine. NaMiOS bundles Wine-Mono, which covers .NET FRAMEWORK (common in older Vietnamese software, e.g. HTKK, KeePass 2.x) but does NOT cover .NET Core / .NET 5–8 (newer). Knowing which .NET the app targets tells you whether it has a chance to run.",
+      "fix_steps_vi": [
+        "Mở lại app bằng nRun (nút bên dưới): với app .NET Framework, Wine-Mono thường tự nạp ngay lần chạy đầu, KHÔNG cần mạng — thử đóng app và mở lại một lần.",
+        "Nếu app báo cần .NET Core / .NET 5/6/7/8 (vd thông báo \"You must install .NET\" kèm số phiên bản 5.0/6.0/8.0): thành thật — Wine-Mono KHÔNG cung cấp loại này; app cần bộ .NET Desktop Runtime của Microsoft cài vào ngăn Wine, không phải lúc nào cũng chạy được.",
+        "Phần mềm thuế HTKK/eTax: nếu bản desktop không chạy ổn, dùng eTax Web / dịch vụ thuế điện tử chính thức trên trình duyệt (không cần Wine).",
+        "Thành thật: Wine-Mono KHÔNG tương đương 100% .NET Framework của Windows (thiếu WPF và vài API) — \"có Mono\" chưa chắc app chạy đúng mọi màn hình."
+      ],
+      "fix_steps_en": [
+        "Relaunch the app via nRun (button below): for a .NET Framework app, Wine-Mono usually auto-loads on first run with no network — close and reopen the app once.",
+        "If the app asks for .NET Core / .NET 5/6/7/8 (e.g. \"You must install .NET\" with a version like 5.0/6.0/8.0): honestly — Wine-Mono does NOT provide that; the app needs Microsoft's .NET Desktop Runtime installed into the Wine prefix and may still not run.",
+        "For tax software HTKK/eTax: if the desktop build won't run reliably, use eTax Web / the official online tax portal in a browser (no Wine needed).",
+        "Honestly: Wine-Mono is NOT a 100% match for Windows .NET Framework (missing WPF and some APIs) — \"Mono is present\" doesn't guarantee every screen works."
+      ],
+      "rollback_vi": "Mọi thay đổi chỉ nằm trong ngăn Wine riêng của app; xoá ngăn đó để hoàn tác, không ảnh hưởng NaMiOS.",
+      "rollback_en": "All changes stay inside that app's own Wine prefix; delete it to undo, without affecting NaMiOS."
+    },
+    {
+      "id": "SOFTWARE-DEB-EXE-CONFUSION",
+      "subsystem": "software",
+      "related_tool_id": "cpl-apps",
+      "keywords_vi": ["tải file exe về không chạy", "mở file exe", "file .deb mở bằng gì", "tải file .deb", "cài file deb", "double click exe không được", "file cài đặt windows trên linux", ".deb là gì", "khác nhau deb và exe", "tải phần mềm về không cài được"],
+      "keywords_en": ["downloaded exe won't run", "how to open a .deb file", "deb vs exe", "install a deb file", "double click exe does nothing"],
+      "patterns": ["\\.deb\\b", "file\\s*\\.?exe", "\\bdeb\\b.{0,8}\\bexe\\b"],
+      "title_vi": "Tải về file .exe hoặc .deb nhưng không biết mở/cài thế nào",
+      "title_en": "Downloaded a .exe or .deb file but don't know how to open/install it",
+      "cause_vi": "Hai loại file cài đặt KHÁC NHAU: file .exe là chương trình/bộ cài của WINDOWS (không chạy thẳng trên NaMiOS); file .deb là gói cài đặt chính chủ của LINUX (NaMiOS nền Debian). Trên NaMiOS phần lớn phần mềm KHÔNG cần tải file về như Windows — cài thẳng từ kho an toàn hơn.",
+      "cause_en": "These are two DIFFERENT installer types: a .exe is a WINDOWS program/installer (won't run directly on NaMiOS); a .deb is a native LINUX package (NaMiOS is Debian-based). On NaMiOS most software does NOT need a downloaded file like on Windows — installing from the store is safer.",
+      "fix_steps_vi": [
+        "Ưu tiên KHÔNG tải file: mở phần Ứng dụng (nút bên dưới) hoặc hỏi Trợ lý \"cài <tên phần mềm>\" để cài 1 chạm từ nguồn chính chủ đã kiểm duyệt.",
+        "Nếu đã có file .deb chính chủ: bấm đúp vào file để mở bằng trình cài gói, hoặc chuột phải → mở bằng Trung tâm phần mềm, rồi bấm Cài đặt.",
+        "Nếu là file .exe (phần mềm Windows): dùng nRun (Chạy phần mềm Windows) để thử — thành thật, KHÔNG phải app Windows nào cũng chạy được; nếu có bản Linux hoặc bản web thì nên dùng bản đó.",
+        "An toàn: chỉ tải file cài đặt từ TRANG CHÍNH THỨC của nhà phát hành; tránh file .deb/.exe từ nguồn lạ."
+      ],
+      "fix_steps_en": [
+        "Prefer NOT downloading a file: open Apps (button below) or ask the Assistant \"install <software name>\" to install it in one tap from a curated official source.",
+        "If you already have an official .deb: double-click it to open the package installer, or right-click → open with the Software Center, then click Install.",
+        "If it's a .exe (Windows software): try nRun (Run Windows software) — honestly, not every Windows app works; if a Linux or web version exists, prefer that.",
+        "Safety: only download installers from the publisher's OFFICIAL site; avoid .deb/.exe files from unknown sources."
+      ],
+      "rollback_vi": "Phần mềm cài từ kho có thể gỡ sạch bất cứ lúc nào (xem \"Cách gỡ phần mềm\"); chưa cài gì thì không có gì để hoàn tác.",
+      "rollback_en": "Software installed from the store can be fully removed anytime (see \"How to uninstall software\"); if nothing was installed there's nothing to undo."
+    },
+    {
+      "id": "NET-CAPTIVE-PORTAL",
+      "subsystem": "network",
+      "related_tool_id": "nconnect",
+      "keywords_vi": ["wifi quán cà phê không vào được", "trang đăng nhập wifi không hiện", "captive portal", "wifi khách sạn", "đã kết nối wifi nhưng không vào mạng", "wifi công cộng cần đăng nhập", "wifi sân bay", "wifi khách", "phải đăng nhập wifi mới vào được"],
+      "keywords_en": ["captive portal", "wifi login page won't appear", "hotel wifi", "public wifi sign in", "connected but needs wifi login"],
+      "patterns": ["captive\\s*portal", "trang\\s*đăng\\s*nhập\\s*wi.?fi"],
+      "title_vi": "Đã nối Wi-Fi công cộng (quán cà phê/khách sạn) nhưng trang đăng nhập không hiện",
+      "title_en": "Connected to public Wi-Fi (cafe/hotel) but the sign-in page never appears",
+      "cause_vi": "Mạng công cộng thường bắt bạn đăng nhập/bấm đồng ý qua một \"trang cổng\" (captive portal) trước khi cho ra Internet. Trình duyệt hiện đại ưu tiên trang bảo mật https nên đôi khi KHÔNG tự hiện trang cổng đó ra, khiến bạn tưởng mạng hỏng dù thực ra chỉ chưa qua bước đăng nhập.",
+      "cause_en": "Public networks usually make you log in / accept terms on a \"captive portal\" before granting Internet. Modern browsers prefer secure https pages, so sometimes the portal does NOT pop up by itself — it can look like the network is broken when you simply haven't passed the sign-in step.",
+      "fix_steps_vi": [
+        "Mở trình duyệt và gõ một địa chỉ KHÔNG bảo mật (http) để ép hiện trang cổng, ví dụ `http://neverssl.com` hoặc `http://example.com` — trang đăng nhập Wi-Fi của quán/khách sạn thường bật lên ngay.",
+        "Hoặc bấm biểu tượng mạng ở khay hệ thống — một số mạng có sẵn nút \"Đăng nhập vào mạng\" (Log in to network).",
+        "Làm theo trang cổng (nhập mã, bấm Đồng ý điều khoản, hoặc nhập số phòng) rồi thử vào một trang web bất kỳ để xác nhận đã có mạng.",
+        "Vẫn không được: \"Quên mạng này\" rồi kết nối lại từ đầu (mở nConnect bằng nút bên dưới); thành thật — một số mạng công ty/khách sạn có bước đăng nhập riêng cần hỏi nhân viên."
+      ],
+      "fix_steps_en": [
+        "Open a browser and type a NON-secure (http) address to force the portal, e.g. `http://neverssl.com` or `http://example.com` — the cafe/hotel Wi-Fi login page usually pops up immediately.",
+        "Or click the network icon in the system tray — some networks show a \"Log in to network\" button.",
+        "Complete the portal (enter a code, accept the terms, or enter your room number), then load any website to confirm you're online.",
+        "Still stuck: \"Forget network\" and reconnect from scratch (open nConnect via the button below); honestly — some corporate/hotel networks have a bespoke login you may need to ask staff about."
+      ],
+      "rollback_vi": "Chỉ là các bước đăng nhập mạng; không thay đổi dữ liệu trên máy. \"Quên mạng này\" chỉ xoá mật khẩu đã lưu của đúng mạng đó.",
+      "rollback_en": "These are just network sign-in steps; nothing on the machine is changed. \"Forget network\" only clears the saved password for that one network."
+    },
+    {
+      "id": "PRINT-SCAN-NOT-DETECTED",
+      "subsystem": "print",
+      "related_tool_id": "nconnect-printer",
+      "keywords_vi": ["máy quét không nhận", "scan không được", "không quét được tài liệu", "máy in đa năng quét không hoạt động", "scanner không thấy", "in được nhưng không scan được", "máy scan không nhận"],
+      "keywords_en": ["scanner not detected", "cannot scan", "sane no scanner found", "multifunction scan not working", "prints but won't scan"],
+      "patterns": ["scanner\\s*not\\s*(found|detected)", "máy\\s*quét.{0,12}(không|not)", "\\bsane\\b"],
+      "title_vi": "Máy in đa năng in được nhưng KHÔNG quét (scan) được",
+      "title_en": "Multifunction printer prints fine but WON'T scan",
+      "cause_vi": "Quét (scan) và in là HAI đường khác nhau: in dùng dịch vụ CUPS, còn quét dùng hệ thống SANE. Vì vậy máy in nhận và in tốt nhưng phần quét vẫn có thể chưa hoạt động — thường do thiếu backend quét của hãng, cáp/kết nối, hoặc máy quét mạng chưa bật chia sẻ.",
+      "cause_en": "Scanning and printing are TWO separate paths: printing uses the CUPS service, scanning uses the SANE system. So the printer can be recognized and print fine while scanning still doesn't work — usually a missing vendor scan backend, a cable/connection issue, or a network scanner without sharing enabled.",
+      "fix_steps_vi": [
+        "Máy USB: kiểm tra cáp cắm chắc và máy đang bật; thử cổng USB khác.",
+        "Mở Terminal, chạy `scanimage -L` để xem hệ thống có NHẬN ra máy quét nào không — nếu báo \"No scanners were identified\" thì đúng là phần quét chưa nhận.",
+        "Máy HP: cài gói `hplip` (gồm cả in LẪN quét cho HP) rồi thử lại; mở ứng dụng quét (Skanlite/Trình quét) và bấm dò lại thiết bị.",
+        "Máy quét qua mạng Wi-Fi: đảm bảo máy quét và máy tính CÙNG một mạng và tính năng quét-qua-mạng của máy đang bật.",
+        "Thành thật: một số máy quét đời mới/hiếm chưa có backend SANE cho Linux — khi đó phần quét có thể chưa chạy được dù in vẫn tốt."
+      ],
+      "fix_steps_en": [
+        "USB device: check the cable is firmly seated and the device is powered on; try a different USB port.",
+        "Open a terminal and run `scanimage -L` to see whether the system DETECTS any scanner — \"No scanners were identified\" confirms the scan side isn't recognized.",
+        "HP devices: install the `hplip` package (covers BOTH printing and scanning for HP), then retry; open a scan app (Skanlite/Scanner) and rescan for devices.",
+        "Wi-Fi/network scanner: make sure the scanner and computer are on the SAME network and the device's network-scan feature is enabled.",
+        "Honestly: some newer/rare scanners lack a Linux SANE backend — in that case scanning may not work even though printing does."
+      ],
+      "rollback_vi": "Các bước trên chủ yếu là chẩn đoán/đọc; cài `hplip` là gói chính chủ an toàn, có thể gỡ lại nếu không cần.",
+      "rollback_en": "The steps above are mostly diagnostic/read-only; installing `hplip` is a safe official package you can remove later if unneeded."
+    },
+    {
+      "id": "OFFICE-SAVE-FORMAT-WARNING",
+      "subsystem": "office",
+      "keywords_vi": ["lưu file hỏi định dạng", "giữ định dạng hiện tại", "keep current format", "lưu docx hay odf", "cảnh báo khi lưu file", "lưu thành word hay odt", "hỏi dùng định dạng word", "lưu lại bị đổi đuôi"],
+      "keywords_en": ["keep current format", "save as odf or docx", "document format warning on save", "use word format on save"],
+      "patterns": ["keep\\s*current\\s*format", "giữ\\s*định\\s*dạng", "use\\s*(word|excel|powerpoint).{0,8}format"],
+      "title_vi": "Khi lưu, nOffice hỏi \"Giữ định dạng hiện tại\" (Word/.docx) hay đổi sang ODF",
+      "title_en": "On save, nOffice asks to \"Keep Current Format\" (Word/.docx) or switch to ODF",
+      "cause_vi": "Định dạng gốc của nOffice là ODF (.odt/.ods/.odp). Khi bạn mở và lưu một file Microsoft (.docx/.xlsx/.pptx), nOffice hỏi: giữ nguyên định dạng Microsoft hay chuyển sang ODF. Đây là CÂU HỎI bình thường, không phải lỗi — bạn chọn theo người sẽ nhận file.",
+      "cause_en": "nOffice's native format is ODF (.odt/.ods/.odp). When you open and save a Microsoft file (.docx/.xlsx/.pptx), nOffice asks whether to keep the Microsoft format or convert to ODF. This is a normal PROMPT, not an error — choose based on who will receive the file.",
+      "fix_steps_vi": [
+        "Nếu bạn CẦN gửi cho người dùng Microsoft Office (nộp bài, gửi đồng nghiệp dùng Word/Excel): bấm \"Giữ định dạng hiện tại\" (Use Word/Excel/PowerPoint) để lưu đúng .docx/.xlsx/.pptx.",
+        "Nếu chỉ bạn hoặc người dùng NaMiOS khác mở: chọn ODF (.odt...) an toàn và chuẩn mở hơn.",
+        "Muốn tắt hỏi mỗi lần: vào Công cụ → Tuỳ chọn → Nạp/Lưu → Chung, đặt định dạng mặc định bạn hay dùng.",
+        "Thành thật: file Word có bố cục phức tạp (nhiều cột, SmartArt, macro) có thể xê dịch chút ít khi lưu qua lại — nên kiểm tra lại trước khi gửi bản quan trọng."
+      ],
+      "fix_steps_en": [
+        "If you NEED to send it to Microsoft Office users (submitting work, colleagues on Word/Excel): click \"Keep Current Format\" (Use Word/Excel/PowerPoint) to save proper .docx/.xlsx/.pptx.",
+        "If only you or other NaMiOS users will open it: ODF (.odt...) is safer and more openly standardized.",
+        "To stop the prompt each time: go to Tools → Options → Load/Save → General and set your usual default format.",
+        "Honestly: Word files with complex layouts (many columns, SmartArt, macros) can shift slightly when round-tripping — double-check before sending anything important."
+      ],
+      "rollback_vi": "Lựa chọn định dạng chỉ ảnh hưởng lần lưu đó; bạn có thể \"Lưu thành\" (Save As) sang định dạng kia bất cứ lúc nào.",
+      "rollback_en": "The format choice only affects that save; you can \"Save As\" the other format anytime."
+    },
+    {
+      "id": "DEV-PIP-EXTERNALLY-MANAGED",
+      "subsystem": "software",
+      "keywords_vi": ["externally-managed-environment", "pip install báo lỗi", "error externally managed", "không cài được pip", "pip bị chặn", "cài thư viện python lỗi", "break-system-packages"],
+      "keywords_en": ["externally-managed-environment", "pip install error", "break-system-packages", "pip blocked debian"],
+      "patterns": ["externally-managed-environment", "externally[- ]managed"],
+      "title_vi": "Chạy `pip install` báo lỗi \"externally-managed-environment\"",
+      "title_en": "`pip install` fails with \"externally-managed-environment\"",
+      "cause_vi": "NaMiOS nền Debian 13 BẢO VỆ bộ Python của hệ thống (quy ước PEP 668): không cho `pip` cài gói thẳng vào Python hệ thống, vì làm vậy dễ phá vỡ các công cụ hệ thống viết bằng Python. Đây là hành vi CỐ Ý, không phải lỗi hỏng.",
+      "cause_en": "NaMiOS (Debian 13) PROTECTS the system Python (PEP 668 convention): it won't let `pip` install packages straight into the system Python, because that can break system tools written in Python. This is DELIBERATE, not a fault.",
+      "fix_steps_vi": [
+        "Cách đúng (khuyến nghị) — tạo môi trường ảo riêng cho dự án: `python3 -m venv ~/moitruong` rồi `source ~/moitruong/bin/activate`, sau đó `pip install <tên gói>` sẽ chạy trong môi trường đó.",
+        "Thiếu công cụ tạo môi trường ảo thì cài gói `python3-venv` (có trong kho — hỏi Trợ lý \"cài python3-venv\").",
+        "Nếu chỉ cần cài một CÔNG CỤ dòng lệnh viết bằng Python (vd black, httpie): dùng pipx — `sudo apt install pipx` rồi `pipx install <công cụ>`.",
+        "Thành thật: cờ `--break-system-packages` có thể ép pip cài vào Python hệ thống, nhưng KHÔNG nên dùng trừ khi hiểu rõ — dễ làm hỏng gói hệ thống; venv/pipx là cách sạch và an toàn."
+      ],
+      "fix_steps_en": [
+        "The right way (recommended) — make a per-project virtual environment: `python3 -m venv ~/venv` then `source ~/venv/bin/activate`, after which `pip install <package>` runs inside that environment.",
+        "If the venv tool is missing, install `python3-venv` (it's in the repo — ask the Assistant \"install python3-venv\").",
+        "If you only need a command-line TOOL written in Python (e.g. black, httpie): use pipx — `sudo apt install pipx` then `pipx install <tool>`.",
+        "Honestly: the `--break-system-packages` flag can force pip into the system Python, but you should NOT use it unless you know the risk — it can break system packages; venv/pipx is the clean, safe path."
+      ],
+      "rollback_vi": "Môi trường ảo (venv) chỉ là một thư mục riêng — xoá thư mục đó là gỡ sạch, KHÔNG ảnh hưởng Python hệ thống.",
+      "rollback_en": "A virtual environment (venv) is just a folder — delete it to remove everything cleanly, without touching the system Python."
+    },
+    {
+      "id": "DEV-DOCKER-PERMISSION",
+      "subsystem": "software",
+      "keywords_vi": ["permission denied docker", "docker.sock", "cannot connect to the docker daemon", "chạy docker báo permission denied", "docker phải dùng sudo", "docker không có quyền"],
+      "keywords_en": ["permission denied docker daemon socket", "cannot connect to the docker daemon", "docker.sock permission", "got permission denied docker"],
+      "patterns": ["permission denied.{0,24}docker", "docker\\.sock", "cannot connect to the docker daemon"],
+      "title_vi": "Chạy `docker` báo \"permission denied\" (không nối được tới dịch vụ Docker)",
+      "title_en": "Running `docker` says \"permission denied\" (can't connect to the Docker daemon)",
+      "cause_vi": "Sau khi cài Docker (gói docker.io), tài khoản của bạn CHƯA thuộc nhóm `docker` nên chưa có quyền nói chuyện với dịch vụ Docker qua socket. Đây là mặc định bảo mật, không phải lỗi cài đặt.",
+      "cause_en": "After installing Docker (the docker.io package), your account is NOT yet in the `docker` group, so it lacks permission to talk to the Docker daemon over its socket. This is a security default, not a broken install.",
+      "fix_steps_vi": [
+        "Thêm tài khoản của bạn vào nhóm docker: mở Terminal, chạy `sudo usermod -aG docker $USER`.",
+        "ĐĂNG XUẤT rồi đăng nhập lại (hoặc khởi động lại máy) — tư cách thành viên nhóm mới CHỈ có hiệu lực sau khi đăng nhập lại.",
+        "Kiểm tra dịch vụ đang chạy: `systemctl status docker`; nếu chưa chạy thì `sudo systemctl enable --now docker`.",
+        "Thành thật: vào nhóm `docker` gần như tương đương quyền quản trị máy — chỉ làm trên máy cá nhân/tin cậy, không làm trên máy nhiều người dùng chung mà bạn không quản trị."
+      ],
+      "fix_steps_en": [
+        "Add your account to the docker group: open a terminal and run `sudo usermod -aG docker $USER`.",
+        "LOG OUT and back in (or reboot) — the new group membership ONLY takes effect after a fresh login.",
+        "Check the service is running: `systemctl status docker`; if not, `sudo systemctl enable --now docker`.",
+        "Honestly: being in the `docker` group is effectively machine-admin-equivalent — only do this on a personal/trusted machine, not a shared machine you don't administer."
+      ],
+      "rollback_vi": "Muốn hoàn tác, gỡ tài khoản khỏi nhóm bằng `sudo gpasswd -d $USER docker` rồi đăng nhập lại.",
+      "rollback_en": "To undo, remove your account from the group with `sudo gpasswd -d $USER docker`, then log in again."
     }
   ]
 }

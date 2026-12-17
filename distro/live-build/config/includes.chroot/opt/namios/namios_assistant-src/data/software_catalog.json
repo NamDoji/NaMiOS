@@ -696,6 +696,204 @@
       "alt_vi": ""
     },
     {
+      "id": "thunderbird",
+      "name": "Thunderbird",
+      "aliases": ["thunderbird", "mozilla thunderbird", "mail client", "trình email"],
+      "category": "Email",
+      "method": "apt",
+      "source": "thunderbird",
+      "verify_domain": "",
+      "note_vi": "Thunderbird (quản lý email + lịch, của Mozilla) có trong kho Debian.",
+      "alt_vi": ""
+    },
+    {
+      "id": "scribus",
+      "name": "Scribus",
+      "aliases": ["scribus", "dàn trang", "dan trang", "dtp", "xuất bản"],
+      "category": "Dàn trang",
+      "method": "apt",
+      "source": "scribus",
+      "verify_domain": "",
+      "note_vi": "Scribus (dàn trang/xuất bản - DTP, làm tờ rơi/tạp chí) có trong kho Debian.",
+      "alt_vi": ""
+    },
+    {
+      "id": "calibre",
+      "name": "Calibre",
+      "aliases": ["calibre", "ebook", "sách điện tử", "sach dien tu", "đọc epub", "quản lý sách"],
+      "category": "Sách điện tử",
+      "method": "apt",
+      "source": "calibre",
+      "verify_domain": "",
+      "note_vi": "Calibre (quản lý, đọc & chuyển định dạng sách điện tử EPUB/MOBI/PDF) có trong kho Debian.",
+      "alt_vi": ""
+    },
+    {
+      "id": "gnucash",
+      "name": "GnuCash",
+      "aliases": ["gnucash", "sổ sách kế toán", "so sach ke toan", "kế toán cá nhân", "ghi sổ thu chi"],
+      "category": "Kế toán",
+      "method": "apt",
+      "source": "gnucash",
+      "verify_domain": "",
+      "note_vi": "GnuCash (ghi sổ kế toán cá nhân/hộ kinh doanh, kế toán kép) có trong kho Debian. Lưu ý: KHÔNG phải MISA và KHÔNG xuất tờ khai thuế VN - chỉ dùng ghi sổ/thu chi chung.",
+      "alt_vi": ""
+    },
+    {
+      "id": "geogebra",
+      "name": "GeoGebra",
+      "aliases": ["geogebra", "toán học", "toan hoc", "vẽ đồ thị", "hình học động"],
+      "category": "Toán học",
+      "method": "flatpak",
+      "source": "org.geogebra.GeoGebra",
+      "verify_domain": "flathub.org",
+      "note_vi": "GeoGebra (toán, hình học động & vẽ đồ thị, dùng nhiều trong trường học VN) qua Flathub.",
+      "alt_vi": ""
+    },
+    {
+      "id": "drawio",
+      "name": "draw.io (Diagrams)",
+      "aliases": ["drawio", "draw.io", "diagram", "sơ đồ", "so do", "vẽ sơ đồ", "flowchart"],
+      "category": "Sơ đồ",
+      "method": "flatpak",
+      "source": "com.jgraph.drawio.desktop",
+      "verify_domain": "flathub.org",
+      "note_vi": "draw.io / diagrams.net (vẽ sơ đồ, lưu đồ, sơ đồ tổ chức - chạy ngoại tuyến) qua Flathub.",
+      "alt_vi": ""
+    },
+    {
+      "id": "obsidian",
+      "name": "Obsidian",
+      "aliases": ["obsidian", "ghi chú", "ghi chu", "note markdown", "quản lý ghi chú"],
+      "category": "Ghi chú",
+      "method": "flatpak",
+      "source": "md.obsidian.Obsidian",
+      "verify_domain": "flathub.org",
+      "note_vi": "Obsidian (ghi chú Markdown có liên kết, lưu trữ cục bộ) qua Flathub.",
+      "alt_vi": ""
+    },
+    {
+      "id": "slack",
+      "name": "Slack",
+      "aliases": ["slack"],
+      "category": "Nhắn tin",
+      "method": "flatpak",
+      "source": "com.slack.Slack",
+      "verify_domain": "flathub.org",
+      "note_vi": "Slack (nhắn tin nhóm làm việc) qua Flathub (chính chủ).",
+      "alt_vi": ""
+    },
+    {
+      "id": "signal",
+      "name": "Signal",
+      "aliases": ["signal", "signal messenger"],
+      "category": "Nhắn tin",
+      "method": "flatpak",
+      "source": "org.signal.Signal",
+      "verify_domain": "flathub.org",
+      "note_vi": "Signal (nhắn tin mã hoá đầu-cuối) qua Flathub (chính chủ).",
+      "alt_vi": ""
+    },
+    {
+      "id": "rustdesk",
+      "name": "RustDesk",
+      "aliases": ["rustdesk", "điều khiển từ xa mã nguồn mở"],
+      "category": "Điều khiển từ xa",
+      "method": "flatpak",
+      "source": "com.rustdesk.RustDesk",
+      "verify_domain": "flathub.org",
+      "note_vi": "RustDesk (điều khiển máy từ xa, mã nguồn mở - thay AnyDesk/TeamViewer) qua Flathub.",
+      "alt_vi": ""
+    },
+    {
+      "id": "shotcut",
+      "name": "Shotcut",
+      "aliases": ["shotcut"],
+      "category": "Dựng phim",
+      "method": "flatpak",
+      "source": "org.shotcut.Shotcut",
+      "verify_domain": "flathub.org",
+      "note_vi": "Shotcut (dựng video, mã nguồn mở) qua Flathub.",
+      "alt_vi": ""
+    },
+    {
+      "id": "handbrake",
+      "name": "HandBrake",
+      "aliases": ["handbrake", "nén video", "nen video", "chuyển định dạng video"],
+      "category": "Video",
+      "method": "apt",
+      "source": "handbrake",
+      "verify_domain": "",
+      "note_vi": "HandBrake (chuyển/nén định dạng video) có trong kho Debian.",
+      "alt_vi": ""
+    },
+    {
+      "id": "php",
+      "name": "PHP",
+      "aliases": ["php", "php cli"],
+      "category": "Lập trình",
+      "method": "apt",
+      "source": "php",
+      "verify_domain": "",
+      "note_vi": "PHP (ngôn ngữ web) có trong kho Debian. Cần trình quản lý thư viện thì cài thêm gói 'composer'.",
+      "alt_vi": ""
+    },
+    {
+      "id": "composer",
+      "name": "Composer (quản lý thư viện PHP)",
+      "aliases": ["composer", "php composer"],
+      "category": "Lập trình",
+      "method": "apt",
+      "source": "composer",
+      "verify_domain": "",
+      "note_vi": "Composer (quản lý thư viện cho PHP) có trong kho Debian.",
+      "alt_vi": ""
+    },
+    {
+      "id": "maven",
+      "name": "Apache Maven",
+      "aliases": ["maven", "mvn", "apache maven"],
+      "category": "Lập trình",
+      "method": "apt",
+      "source": "maven",
+      "verify_domain": "",
+      "note_vi": "Apache Maven (build & quản lý thư viện cho Java) có trong kho Debian.",
+      "alt_vi": ""
+    },
+    {
+      "id": "postgresql",
+      "name": "PostgreSQL",
+      "aliases": ["postgresql", "postgres", "psql"],
+      "category": "Lập trình",
+      "method": "apt",
+      "source": "postgresql",
+      "verify_domain": "",
+      "note_vi": "PostgreSQL (hệ quản trị CSDL quan hệ) có trong kho Debian. Sau khi cài, dịch vụ chạy nền; dùng DBeaver để kết nối trực quan.",
+      "alt_vi": ""
+    },
+    {
+      "id": "mariadb",
+      "name": "MariaDB (tương thích MySQL)",
+      "aliases": ["mariadb", "mysql", "mariadb server"],
+      "category": "Lập trình",
+      "method": "apt",
+      "source": "mariadb-server",
+      "verify_domain": "",
+      "note_vi": "MariaDB (CSDL tương thích MySQL) có trong kho Debian - gói 'mariadb-server'.",
+      "alt_vi": ""
+    },
+    {
+      "id": "sqlite3",
+      "name": "SQLite",
+      "aliases": ["sqlite", "sqlite3"],
+      "category": "Lập trình",
+      "method": "apt",
+      "source": "sqlite3",
+      "verify_domain": "",
+      "note_vi": "SQLite (CSDL gọn nhẹ, không cần máy chủ) có trong kho Debian.",
+      "alt_vi": ""
+    },
+    {
       "id": "devpack",
       "name": "Bộ công cụ Lập trình",
       "aliases": [
@@ -710,6 +908,25 @@
       "verify_domain": "",
       "members": ["vscodium", "nodejs", "npm", "python-pip", "python-dev", "build-essential", "golang", "docker", "git-cola", "dbeaver"],
       "note_vi": "Bộ cài nhanh đầy đủ cho dev trên NaMi: VSCodium (bản mã nguồn mở của VS Code, cài 1-chạm) + Node.js + npm + Python pip + python3-dev/venv + build-essential (gcc/g++/make) + Go + Docker + Git GUI (git-cola) + DBeaver — mỗi món cài theo ĐÚNG cách của món đó (apt/flatpak), có đủ công cụ biên dịch nên npm/pip build gói native không thiếu phụ thuộc. (VS Code bản Microsoft gốc: gõ 'cài vscode' để mở trang tải chính thức.)",
+      "alt_vi": ""
+    },
+    {
+      "id": "officepack",
+      "name": "Bộ Văn phòng mở rộng",
+      "aliases": [
+        "bộ văn phòng",
+        "bo van phong",
+        "office pack",
+        "bộ công cụ văn phòng",
+        "bo cong cu van phong",
+        "cài đồ nghề văn phòng"
+      ],
+      "category": "Văn phòng",
+      "method": "pack",
+      "source": "",
+      "verify_domain": "",
+      "members": ["thunderbird", "gnucash", "scribus", "calibre"],
+      "note_vi": "Bộ cài nhanh cho công việc văn phòng NGOÀI bộ nOffice đã có sẵn: Thunderbird (email) + GnuCash (sổ sách kế toán) + Scribus (dàn trang) + Calibre (sách điện tử) — mỗi món cài từ kho Debian theo đúng cách của món đó. (Mở/soạn .docx/.xlsx/.pptx đã có bộ nOffice cài sẵn, không cần cài thêm.)",
       "alt_vi": ""
     }
   ]

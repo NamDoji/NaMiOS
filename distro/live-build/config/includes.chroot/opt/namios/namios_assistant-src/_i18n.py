@@ -166,9 +166,14 @@ _VI: dict[str, str] = {
     "assistant.ui.button.install_pack": "Cài cả bộ (Dev Pack)",
     "assistant.ui.install_plan.pack_members_label": "Gồm: {members}",
     "assistant.ui.install.pack_running": "Đang cài {done}/{total}: {title}…",
-    "assistant.ui.install.pack_summary_all_ok": "Đã cài xong cả bộ: {ok}/{total} mục đều thành công.",
+    "assistant.ui.install.pack_summary_all_ok": (
+        "Đã cài xong cả bộ: {ok}/{total} mục đều thành công (từng mục được xác "
+        "nhận riêng, không báo gộp)."
+    ),
     "assistant.ui.install.pack_summary_partial": (
-        "Hoàn tất một phần: {ok}/{total} mục cài được; lỗi: {failed}."
+        "Hoàn tất MỘT PHẦN (chưa xong cả bộ): {ok}/{total} mục cài được; CHƯA "
+        "cài được: {failed}. Các mục lỗi KHÔNG bị báo nhầm là xong — hãy thử "
+        "cài lại riêng từng mục đó."
     ),
     "assistant.ui.install.pack_item_line": "[{status}] {title}: {message}",
     "assistant.ui.system.pack_empty": (
@@ -319,9 +324,14 @@ _EN: dict[str, str] = {
     "assistant.ui.button.install_pack": "Install the whole pack (Dev Pack)",
     "assistant.ui.install_plan.pack_members_label": "Includes: {members}",
     "assistant.ui.install.pack_running": "Installing {done}/{total}: {title}…",
-    "assistant.ui.install.pack_summary_all_ok": "Whole pack installed: all {ok}/{total} items succeeded.",
+    "assistant.ui.install.pack_summary_all_ok": (
+        "Whole pack installed: all {ok}/{total} items succeeded (each item "
+        "verified individually, not assumed)."
+    ),
     "assistant.ui.install.pack_summary_partial": (
-        "Partially completed: {ok}/{total} items installed; failed: {failed}."
+        "Partially completed (NOT the whole pack): {ok}/{total} items "
+        "installed; NOT installed: {failed}. Failed items are never reported "
+        "as done — try installing each of them individually."
     ),
     "assistant.ui.install.pack_item_line": "[{status}] {title}: {message}",
     "assistant.ui.system.pack_empty": (
