@@ -29,6 +29,12 @@
 #      phát triển này, ta thử THEO THỨ TỰ + dừng ở gói đầu tiên `apt-get
 #      install` trả 0 và `dpkg` xác nhận đã cài. KHÔNG đoán bừa tên lạ theo
 #      kiểu có thể kéo nhầm gói / làm vỡ build.
+#   4) (CHỈ khi runtime 32-bit đã có) bổ sung bộ thư viện GUI i386 TỐI THIỂU
+#      (libgl1:i386, libfreetype6:i386) để Wine 32-bit không chỉ KHỞI TẠO được
+#      prefix mà còn VẼ được cửa sổ app — `--no-install-recommends` hay bỏ sót
+#      OpenGL i386. Mỗi gói best-effort riêng; thiếu KHÔNG abort build và KHÔNG
+#      hạ "thành công" của runtime (xem WINE32_GUI_LIBS + install_i386_gui_libs).
+#      Giữ NGẮN để không phình ISO — KHÔNG thêm lib theo-tính-năng khác.
 #
 # QUAN HỆ VỚI 0661-wine-mono-bundle.hook.chroot (ĐIỀU KIỆN TIÊN QUYẾT):
 #   Bộ cài Wine-Mono offline mà 0661 đặt ở /usr/share/wine/mono LÀ một MSI
@@ -68,7 +74,43 @@ log() { printf '%s: %s\n' "$LOGTAG" "$*"; }
 # i386 dự phòng của Debian. KHÔNG thêm tên lạ để tránh kéo nhầm gói.
 WINE32_CANDIDATES="wine32:i386 libwine:i386"
 
+# Bộ thư viện GUI i386 TỐI THIỂU để Wine 32-bit không chỉ KHỞI TẠO được prefix
+# mà còn VẼ (render) được cửa sổ app. Lý do: với `--no-install-recommends`, các
+# lib này (nhất là OpenGL) thường KHÔNG được kéo theo wine32:i386 → app GUI mở
+# nhưng đen/không vẽ. Giữ NGẮN (không phình ISO) + mỗi gói cài best-effort:
+#   - libgl1:i386      : OpenGL client — wined3d + nhiều GUI cần GL để vẽ. Đây
+#                        là gói hay bị thiếu nhất dưới --no-install-recommends.
+#   - libfreetype6:i386: render font/glyph (chữ hiển thị). Thường ĐÃ là phụ
+#                        thuộc cứng của libwine:i386 — thêm ở đây chỉ để chắc
+#                        (idempotent, rẻ), KHÔNG phải để "cho nhiều".
+# KHÔNG thêm lib theo-tính-năng khác (âm thanh/gnutls/…) để tránh bloat; thiếu
+# gói nào chỉ log, KHÔNG abort build, KHÔNG coi là hook thất bại (chỉ runtime
+# 32-bit ở B3 mới là điều kiện tiên quyết cứng).
+WINE32_GUI_LIBS="libgl1:i386 libfreetype6:i386"
+
 export DEBIAN_FRONTEND=noninteractive
+
+# Cố gắng (best-effort) cài bộ thư viện GUI i386 tối thiểu. CHỈ gọi khi runtime
+# Wine 32-bit đã có (cài GUI libs i386 mà không có wine32 là vô nghĩa). Mỗi gói
+# độc lập: thiếu gói này không chặn gói khác, không bao giờ abort build.
+install_i386_gui_libs() {
+  local lib ok_any=0
+  for lib in $WINE32_GUI_LIBS; do
+    if dpkg-query -W -f='${Status}\n' "$lib" 2>/dev/null | grep -q 'install ok installed'; then
+      log "GUI i386: '$lib' ĐÃ có (idempotent)."
+      ok_any=1
+      continue
+    fi
+    if apt-get install -y --no-install-recommends "$lib" >/dev/null 2>&1 \
+       && dpkg-query -W -f='${Status}\n' "$lib" 2>/dev/null | grep -q 'install ok installed'; then
+      log "GUI i386: ĐÃ cài '$lib' (giúp app Wine 32-bit VẼ được cửa sổ, không chỉ khởi tạo)."
+      ok_any=1
+    else
+      log "GUI i386: KHÔNG cài được '$lib' (offline/mirror/tên khác trên trixie) — BỎ QUA, không abort. App 32-bit vẫn khởi tạo được nhưng GUI có thể render thiếu (nhất là khi thiếu OpenGL). (verified_on_host: NO)"
+    fi
+  done
+  [ "$ok_any" = 1 ] || log "GUI i386: KHÔNG cài được thư viện GUI i386 nào — app Wine 32-bit có thể mở cửa sổ nhưng không vẽ/được. (verified_on_host: NO)"
+}
 
 # Mọi việc nằm trong hàm; dù lỗi gì, cuối file vẫn exit 0 (fail-safe tuyệt đối).
 main() {
@@ -96,40 +138,55 @@ main() {
     # Vẫn thử tiếp: trên một số host i386 có thể đã bật sẵn từ trước.
   fi
 
-  # -- B1.1: nếu runtime 32-bit đã có sẵn thì thôi (idempotent) --------------
-  local c
+  # -- B1.1: runtime 32-bit đã có sẵn? (idempotent — KHÔNG cài lại runtime) ---
+  # Không return sớm ở đây nữa: dù runtime đã có, ta vẫn đi tiếp để bổ sung bộ
+  # thư viện GUI i386 tối thiểu (B5) nếu còn thiếu. Việc cài lại RUNTIME mới bị
+  # bỏ qua (B3 chỉ chạy khi chưa có).
+  local c already_runtime=""
   for c in $WINE32_CANDIDATES; do
     if dpkg-query -W -f='${Status}\n' "$c" 2>/dev/null | grep -q 'install ok installed'; then
-      log "Runtime Wine 32-bit ĐÃ được cài từ trước qua '$c' (idempotent) — không cài lại."
-      return 0
+      already_runtime="$c"
+      log "Runtime Wine 32-bit ĐÃ được cài từ trước qua '$c' (idempotent) — không cài lại runtime."
+      break
     fi
   done
 
-  # -- B2: cập nhật danh mục gói (gồm i386) ----------------------------------
+  # -- B2: cập nhật danh mục gói (gồm i386) — cần cho cả runtime lẫn GUI libs -
   if apt-get update >/dev/null 2>&1; then
     log "apt-get update xong (đã lấy danh mục gói i386)."
   else
     log "CẢNH BÁO — apt-get update thất bại (offline?/mirror lỗi). Vẫn THỬ cài từ cache; nếu không có thì sẽ bỏ qua an toàn. (verified_on_host: NO)"
   fi
 
-  # -- B3: thử cài lần lượt ỨNG VIÊN, dừng ở gói đầu tiên cài được -----------
-  local cand installed=""
-  for cand in $WINE32_CANDIDATES; do
-    log "Thử cài runtime 32-bit: '$cand' (apt-get install -y --no-install-recommends)…"
-    if apt-get install -y --no-install-recommends "$cand" >/dev/null 2>&1; then
-      # Xác nhận THẬT đã cài (apt có thể trả 0 cả khi không đổi gì) — soi dpkg.
-      if dpkg-query -W -f='${Status}\n' "$cand" 2>/dev/null | grep -q 'install ok installed'; then
-        installed="$cand"
-        log "THÀNH CÔNG — ĐÃ cài runtime Wine 32-bit qua gói '$cand'. Đây là điều kiện tiên quyết để prefix có syswow64 (hết c0000135) + để MSI Wine-Mono (hook 0661) cài được. (verified_on_host: NO)"
-        break
+  # -- B3: cài runtime nếu CHƯA có; dừng ở ứng viên đầu tiên cài được --------
+  local cand installed="$already_runtime"
+  if [ -z "$installed" ]; then
+    for cand in $WINE32_CANDIDATES; do
+      log "Thử cài runtime 32-bit: '$cand' (apt-get install -y --no-install-recommends)…"
+      if apt-get install -y --no-install-recommends "$cand" >/dev/null 2>&1; then
+        # Xác nhận THẬT đã cài (apt có thể trả 0 cả khi không đổi gì) — soi dpkg.
+        if dpkg-query -W -f='${Status}\n' "$cand" 2>/dev/null | grep -q 'install ok installed'; then
+          installed="$cand"
+          log "THÀNH CÔNG — ĐÃ cài runtime Wine 32-bit qua gói '$cand'. Đây là điều kiện tiên quyết để prefix có syswow64 (hết c0000135) + để MSI Wine-Mono (hook 0661) cài được. (verified_on_host: NO)"
+          break
+        fi
+        log "'$cand': apt-get trả 0 nhưng dpkg KHÔNG thấy đã cài — thử ứng viên kế tiếp."
+      else
+        log "'$cand' KHÔNG cài được (tên khác trên trixie / thiếu trong mirror / offline) — thử ứng viên kế tiếp."
       fi
-      log "'$cand': apt-get trả 0 nhưng dpkg KHÔNG thấy đã cài — thử ứng viên kế tiếp."
-    else
-      log "'$cand' KHÔNG cài được (tên khác trên trixie / thiếu trong mirror / offline) — thử ứng viên kế tiếp."
-    fi
-  done
+    done
+  fi
 
-  # -- B4: không ứng viên nào cài được → CẢNH BÁO TO, KHÔNG abort build ------
+  # -- B5: bổ sung thư viện GUI i386 tối thiểu (chỉ khi đã có runtime 32-bit) -
+  # Để app Wine 32-bit không chỉ khởi tạo prefix mà còn VẼ được cửa sổ. Hoàn
+  # toàn best-effort: thiếu không abort build, không hạ "thành công" của runtime.
+  if [ -n "$installed" ]; then
+    install_i386_gui_libs
+  else
+    log "GUI i386: BỎ QUA — chưa có runtime Wine 32-bit nên cài thư viện GUI i386 là vô nghĩa (sửa runtime trước)."
+  fi
+
+  # -- B4: không ứng viên runtime nào cài được → CẢNH BÁO TO, KHÔNG abort -----
   if [ -z "$installed" ]; then
     log "========================================================================"
     log "CẢNH BÁO LỚN (operator build host ĐỌC KỸ): KHÔNG cài được runtime Wine"

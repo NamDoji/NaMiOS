@@ -613,7 +613,7 @@ cmd_manage() {
       maybe_offer_dotnet_prep "$app_id" "$app_id" ""
       ;;
     4)
-      show_text "Lệnh nâng cao" "Mở một cửa sổ dòng lệnh (Konsole) và dùng:\n\n  namios-wine-capsule snapshot <app-id>\n  namios-wine-capsule restore <app-id> <tên-snapshot>\n  namios-wine-capsule remove <app-id>\n  namios-wine-capsule prepare-dotnet <app-id> [--framework dotnet48]\n  namios-wine-capsule --help\n\nCác lệnh này có thể GHI ĐÈ hoặc XOÁ dữ liệu — namios-wine-capsule sẽ tự hỏi xác nhận (trừ khi bạn thêm -y)."
+      show_text "Lệnh nâng cao" "Mở một cửa sổ dòng lệnh (Konsole) và dùng:\n\n  namios-wine-capsule snapshot <app-id>\n  namios-wine-capsule restore <app-id> <tên-snapshot>\n  namios-wine-capsule remove <app-id>\n  namios-wine-capsule prepare-dotnet <app-id> [--framework dotnet48]\n  namios-wine-capsule prepare-dotnet-core <app-id>   (cho app .NET Core/5–8, vd ILSpy — ưu tiên dotnet native)\n  namios-wine-capsule --help\n\nCác lệnh này có thể GHI ĐÈ hoặc XOÁ dữ liệu — namios-wine-capsule sẽ tự hỏi xác nhận (trừ khi bạn thêm -y)."
       ;;
     *) : ;;
   esac

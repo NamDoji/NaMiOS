@@ -150,6 +150,90 @@ prefix_looks_initialized() {
 }
 
 # ---------------------------------------------------------------------------
+# Tự-kiểm RUNTIME Wine 32-bit (WoW64/syswow64) trên HỆ THỐNG ĐANG CHẠY.
+# ---------------------------------------------------------------------------
+# VÌ SAO: nguyên nhân gốc BUG-01/WINE-01 trong boot-test là ISO build THIẾU
+# runtime Wine 32-bit (wine32:i386) do `--no-install-recommends` — triệu chứng
+# là 'wine32 is missing' / 'C:\windows\syswow64\rundll32.exe: c0000135' khiến
+# tạo prefix hỏng và MSI Wine-Mono 32-bit không cài nổi. Hook build
+# 0409-wine-i386-multiarch cài runtime đó, NHƯNG chỉ thành công nếu build host
+# có mạng + mirror i386. Nếu không, lỗi vẫn còn.
+#
+# Mục tiêu hàm này (CHỈ ĐỌC, argv tĩnh, KHÔNG sửa gì): dò xem runtime 32-bit có
+# thực sự hiện diện trước/khi tạo prefix, để biến mã lỗi thô c0000135 thành MỘT
+# THÔNG BÁO tiếng Việt RÕ RÀNG + hành động được — thay vì để app "sập không rõ
+# lý do". Đặt biến toàn cục WINE32_RUNTIME_STATE ∈ {present, missing, unknown}:
+#   - present: thấy thư viện/thư mục Wine i386 trên đĩa HOẶC dpkg xác nhận
+#     wine32:i386 / libwine:i386 đã cài.
+#   - missing: multiarch i386 CHƯA bật, HOẶC đã bật/không rõ nhưng KHÔNG thấy
+#     bất kỳ dấu hiệu runtime 32-bit nào (khớp triệu chứng boot-test).
+#   - unknown: không đủ công cụ (thiếu dpkg) + layout wine lạ → KHÔNG đoán bừa.
+WINE32_RUNTIME_STATE="unknown"
+wine32_runtime_status() {
+  WINE32_RUNTIME_STATE="unknown"
+  local found_fs=0 found_pkg=0 have_tool=0 d p
+
+  # (1) Dấu hiệu chắc & rẻ nhất: file runtime Wine i386 trên đĩa. Chạy app
+  #     32-bit (syswow64) cần phần "i386-windows" (+ "i386-unix" ở Wine mới).
+  #     Dùng glob trực tiếp trong vòng lặp; glob không khớp -> [ -d ] trả sai.
+  for d in \
+    /usr/lib/i386-linux-gnu/wine/i386-windows \
+    /usr/lib/i386-linux-gnu/wine/i386-unix \
+    /usr/lib/wine/i386-windows \
+    /usr/lib/wine/i386-unix \
+    /opt/wine*/lib/wine/i386-windows \
+    /opt/wine*/lib/wine/i386-unix; do
+    if [ -d "$d" ]; then found_fs=1; break; fi
+  done
+
+  # (2) Soi dpkg (nếu có) — chứng cứ bổ sung cho gói runtime 32-bit.
+  if have dpkg-query; then
+    have_tool=1
+    for p in wine32:i386 libwine:i386; do
+      if dpkg-query -W -f='${Status}\n' "$p" 2>/dev/null | grep -q 'install ok installed'; then
+        found_pkg=1; break
+      fi
+    done
+  fi
+
+  if [ "$found_fs" = 1 ] || [ "$found_pkg" = 1 ]; then
+    WINE32_RUNTIME_STATE="present"
+    return 0
+  fi
+
+  # Chưa thấy gì: phân biệt "chắc chắn thiếu" với "không đủ công cụ để biết".
+  local i386_enabled="unknown"
+  if have dpkg; then
+    have_tool=1
+    if dpkg --print-foreign-architectures 2>/dev/null | grep -qx i386; then
+      i386_enabled="yes"
+    else
+      i386_enabled="no"
+    fi
+  fi
+
+  if [ "$i386_enabled" = "no" ] || [ "$have_tool" = 1 ]; then
+    # i386 chưa bật -> runtime 32-bit chắc chắn chưa cài được; hoặc có công cụ
+    # mà vẫn không thấy file/gói nào -> coi là missing (đúng triệu chứng).
+    WINE32_RUNTIME_STATE="missing"
+  else
+    WINE32_RUNTIME_STATE="unknown"
+  fi
+}
+
+# In THÔNG BÁO tiếng Việt rõ ràng + hành động được khi thiếu runtime Wine 32-bit
+# (dùng cho cả tiền-kiểm lẫn khi bắt được c0000135 trong wineboot.log). KHÔNG
+# bịa "đã sửa"; chỉ nói đúng nguyên nhân + cách khắc phục thật.
+warn_missing_wine32_runtime() {
+  log_warn "RUNTIME WINE 32-BIT (WoW64/syswow64) KHÔNG thấy trên hệ thống này."
+  log_warn "Đây là nguyên nhân gốc của lỗi 'wine32 is missing' / c0000135 (C:\\windows\\syswow64\\rundll32.exe): ISO nhiều khả năng được build THIẾU gói wine32:i386 (thường do build offline / mirror thiếu i386)."
+  log_warn "HỆ QUẢ TRUNG THỰC: app Windows 32-bit và PHẦN LỚN app .NET Framework (bộ cài Wine-Mono là MSI 32-bit) sẽ KHÔNG chạy được trong capsule cho tới khi có runtime 32-bit. Đây KHÔNG phải máy bạn hỏng."
+  log_info "CÁCH KHẮC PHỤC (cần quyền admin + MÁY CÓ MẠNG + mirror i386):"
+  log_info "  sudo dpkg --add-architecture i386 && sudo apt-get update && sudo apt-get install -y --no-install-recommends wine32:i386"
+  log_info "Hoặc build lại ISO trên host có mạng để hook 0409-wine-i386-multiarch tự cài wine32:i386. Chi tiết: docs/wine/WINE-COMPAT-MATRIX.md §3.4."
+}
+
+# ---------------------------------------------------------------------------
 # Trạng thái capsule (capsule.json) — đọc/ghi qua python3 (json module),
 # KHÔNG ghép chuỗi JSON thủ công trong bash. Ghi nguyên tử (tmp + os.replace)
 # để tránh file nửa-vời nếu bị ngắt giữa chừng.
@@ -670,6 +754,29 @@ dotnet_verb_is_allowed() {
   return 1
 }
 
+# Allowlist RIÊNG cho `prepare-dotnet-core --prefix-runtime <verb>` — CHỈ các
+# verb .NET Core/.NET 5–8 (KHÔNG phải .NET Framework, KHÔNG phải Mono). Đây là
+# TUYẾN B (opt-in, nặng): cài .NET (Desktop) Runtime của Microsoft cho WINDOWS
+# vào riêng prefix qua winetricks — winetricks TỰ TẢI payload Microsoft lúc chạy
+# (KHÔNG bó trong ISO, KHÔNG tự tải nếu người dùng không gọi tường minh). Tuyến
+# A (ưu tiên) là chạy `dotnet` native trên Linux, KHÔNG qua Wine — xem
+# cmd_prepare_dotnet_core + docs/wine/DOTNET-CORE-WINE.md.
+#   - "dotnetdesktopN": .NET Desktop Runtime (gồm WinForms/WPF) — cần cho app
+#     .NET Core/5–8 CÓ GIAO DIỆN Windows (loại KHÔNG chạy được bằng dotnet Linux).
+#   - "dotnetN"/"dotnetcore*": runtime nền (console/ASP.NET) — nhẹ hơn desktop.
+#   - "Có trong allowlist" KHÔNG nghĩa là winetricks chắc chắn có verb đó HAY app
+#     sẽ chạy đúng (ADR-0015). Allowlist chỉ chặn verb tuỳ ý; winetricks vẫn có
+#     thể từ chối verb lạ và công cụ báo trung thực. verified_on_host: NO.
+DOTNET_CORE_VERB_ALLOWLIST="dotnetcore2 dotnetcore3 dotnetcoredesktop3 dotnet6 dotnet7 dotnet8 dotnetdesktop6 dotnetdesktop7 dotnetdesktop8"
+
+dotnet_core_verb_is_allowed() {
+  local needle="$1" v
+  for v in $DOTNET_CORE_VERB_ALLOWLIST; do
+    [ "$v" = "$needle" ] && return 0
+  done
+  return 1
+}
+
 # In ra đường dẫn file .msi Wine-Mono bundle OFFLINE nếu có (bản cao nhất theo
 # sort -V), rỗng nếu không có. CHỈ ĐỌC. Khớp nơi hook build 0661 đặt file +
 # đường dò addon của Wine — để cài .NET offline (không mạng), kể cả trong
@@ -782,6 +889,7 @@ Cách dùng:
   namios-wine-capsule create <app-id> [--arch win32|win64] [--recipe <file.json>]
   namios-wine-capsule run <app-id> <file.exe> [--network] [--usb] [--share <thư-mục>] [-- tham-số...]
   namios-wine-capsule prepare-dotnet <app-id> [--mono] [--framework <dotnet48|dotnet40|...>] [--list-frameworks]
+  namios-wine-capsule prepare-dotnet-core <app-id> [--prefix-runtime <dotnetdesktop8|dotnet8|...>] [--list-runtimes]
   namios-wine-capsule list
   namios-wine-capsule snapshot <app-id> [tên-snapshot]
   namios-wine-capsule restore <app-id> <tên-hoặc-đường-dẫn-snapshot> [-y]
@@ -808,6 +916,12 @@ Ghi chú:
       theo-app, tuỳ chọn) — CHỈ khi Wine-Mono không đủ.
     Lưu ý: prefix MỚI mặc định CHƯA nạp Mono (chỉ nạp khi cần); nếu có bộ cài
     offline, Wine tự cài Mono khi app .NET chạy lần đầu (kể cả trong sandbox).
+  - "prepare-dotnet-core": dành cho app .NET Core/.NET 5–8 (vd ILSpy) — KHÁC
+    hẳn .NET Framework. Wine-Mono KHÔNG chạy được .NET Core, nên '--mono' vô
+    dụng ở đây. Lệnh ưu tiên hướng dẫn chạy 'dotnet' NATIVE trên Linux (TUYẾN A,
+    không Wine); CHỈ khi gọi '--prefix-runtime <verb>' tường minh mới cài .NET
+    Runtime của Microsoft cho Windows vào prefix (TUYẾN B, opt-in, tải từ
+    Microsoft lúc chạy, nặng). Xem docs/wine/DOTNET-CORE-WINE.md.
 EOF
 }
 
@@ -845,6 +959,18 @@ cmd_create() {
   }
   chmod 700 -- "$CAPSULE_DIR" 2>/dev/null || true
 
+  # TIỀN-KIỂM runtime Wine 32-bit TRƯỚC khi dựng prefix — biến lỗi thô c0000135
+  # thành thông báo rõ ràng, hành động được (fail-safe: KHÔNG chặn tạo prefix).
+  # Prefix win64 vẫn cần WoW64/syswow64 để chạy phần 32-bit + cài MSI Mono 32-bit.
+  wine32_runtime_status
+  if [ "$WINE32_RUNTIME_STATE" = "missing" ]; then
+    log_warn "[TIỀN-KIỂM 32-BIT] Trước khi tạo prefix: KHÔNG phát hiện runtime Wine 32-bit trên máy."
+    warn_missing_wine32_runtime
+    log_info "[TIỀN-KIỂM 32-BIT] Vẫn TIẾP TỤC tạo prefix (fail-safe): app 64-bit thuần CÓ THỂ vẫn chạy. Nếu bước wineboot bên dưới báo c0000135/thiếu system.reg thì đây chính là lý do."
+  elif [ "$WINE32_RUNTIME_STATE" = "unknown" ]; then
+    log_info "[TIỀN-KIỂM 32-BIT] Không đủ công cụ (dpkg/layout wine lạ) để xác nhận runtime 32-bit — bỏ qua tiền-kiểm, dựa vào kết quả wineboot bên dưới."
+  fi
+
   log_info "Đang tạo prefix Wine riêng cho '$app_id' (kiến trúc: $arch)…"
   # VÌ SAO WINEDLLOVERRIDES="mscoree,mshtml=" CHO wineboot --init ĐẦU TIÊN:
   #   - mscoree = cầu .NET của Wine (kích hoạt cài Wine-Mono); mshtml = cầu
@@ -874,6 +1000,16 @@ cmd_create() {
     fi
   else
     log_err "Tạo prefix thất bại — prefix KHÔNG có dấu hiệu đã khởi tạo (thiếu system.reg hoặc drive_c/windows). Xem chi tiết: $CAPSULE_DIR/wineboot.log"
+    # Biến c0000135 thô thành thông báo trung thực + hành động được: nếu log có
+    # dấu hiệu thiếu runtime 32-bit thì nói THẲNG nguyên nhân gốc, không để
+    # người dùng đối mặt mã lỗi khó hiểu.
+    if grep -qiE 'wine32 is missing|syswow64.*c0000135|c0000135|multiarch needs to be enabled' "$CAPSULE_DIR/wineboot.log" 2>/dev/null; then
+      log_err "[NGUYÊN NHÂN XÁC ĐỊNH] wineboot.log có dấu hiệu THIẾU RUNTIME WINE 32-BIT (wine32/syswow64, mã c0000135) — KHÔNG phải lỗi máy bạn."
+      warn_missing_wine32_runtime
+    elif [ "$WINE32_RUNTIME_STATE" = "missing" ]; then
+      log_err "[NGUYÊN NHÂN NGHI NGỜ] Tiền-kiểm ở trên đã báo thiếu runtime Wine 32-bit — nhiều khả năng đây là lý do tạo prefix thất bại."
+      warn_missing_wine32_runtime
+    fi
     return 0
   fi
 
@@ -1051,6 +1187,96 @@ cmd_prepare_dotnet() {
   fi
 }
 
+# ---------------------------------------------------------------------------
+# prepare-dotnet-core — tuyến TRUNG THỰC cho app .NET Core/.NET 5–8 (ILSpy-class).
+# ---------------------------------------------------------------------------
+# SỰ THẬT CỐT LÕI (chống nhầm với prepare-dotnet --mono): Wine-Mono CHỈ thay
+# .NET Framework, KHÔNG cung cấp .NET Core/.NET 5–8. App .NET Core (ví dụ ILSpy,
+# log "You must install .NET to run this application" / "App host version
+# 6.0.x") sẽ KHÔNG chạy nhờ Mono. Có HAI tuyến trung thực:
+#   TUYẾN A (ƯU TIÊN): chạy `dotnet` NATIVE trên Linux, KHÔNG qua Wine — đúng
+#     bản chất .NET đa nền tảng. Dùng khi app KHÔNG gọi API chỉ-có-trên-Windows.
+#   TUYẾN B (opt-in, nặng): nếu BUỘC chạy .exe .NET Core/5–8 của Windows TRONG
+#     prefix, cài .NET (Desktop) Runtime của Microsoft cho WINDOWS vào prefix
+#     qua winetricks — KHÔNG bó trong ISO, KHÔNG tự tải; CHỈ khi người dùng gọi
+#     `--prefix-runtime <verb>` tường minh (winetricks tải payload Microsoft lúc
+#     đó). "Cài xong" KHÔNG chứng minh app chạy đúng (ADR-0015 quy tắc vàng).
+# Thiết kế đầy đủ: docs/wine/DOTNET-CORE-WINE.md. verified_on_host: NO.
+cmd_prepare_dotnet_core() {
+  local app_id="" prefix_verb="" list_only=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --prefix-runtime) prefix_verb="${2:-}"; shift 2 ;;
+      --list-runtimes) list_only=1; shift ;;
+      --*) log_err "prepare-dotnet-core: tùy chọn không rõ: '$1'"; return 0 ;;
+      *)
+        if [ -z "$app_id" ]; then app_id="$1"; else
+          log_err "prepare-dotnet-core: thừa đối số: '$1'"; return 0
+        fi
+        shift ;;
+    esac
+  done
+
+  # Luôn in sự thật cốt lõi trước (kể cả khi chỉ liệt kê) — tránh người dùng
+  # tưởng `--mono` giúp được app .NET Core.
+  log_info ".NET Core/5–8 KHÁC .NET Framework: Wine-Mono CHỈ thay .NET Framework, KHÔNG cung cấp .NET Core/.NET 5–8. 'prepare-dotnet --mono' VÔ DỤNG với app .NET Core (WINE-COMPAT-MATRIX §3.4). Dùng lệnh này cho app .NET Core/5–8 (vd ILSpy; log 'You must install .NET to run this application' hoặc 'App host version 6.0.x')."
+
+  if [ "$list_only" = 1 ]; then
+    log_info "Các verb .NET Core/.NET 5–8 có thể cài vào prefix qua '--prefix-runtime <tên>' (TUYẾN B opt-in; winetricks TẢI payload Microsoft lúc chạy, cần Internet):"
+    local v
+    for v in $DOTNET_CORE_VERB_ALLOWLIST; do printf '  %s\n' "$v" >&2; done
+    log_info "Gợi ý: app .NET Core CÓ GIAO DIỆN Windows (WinForms/WPF) → cần 'dotnetdesktopN' (vd dotnetdesktop8); app console/ASP.NET → 'dotnetN'. NHƯNG hãy thử TUYẾN A (dotnet native trên Linux) TRƯỚC — rẻ + ổn hơn."
+    return 0
+  fi
+
+  # TUYẾN A (ưu tiên): dotnet native trên Linux.
+  if have dotnet; then
+    local dv
+    dv="$(dotnet --version 2>/dev/null || printf 'không xác định')"
+    log_info "[TUYẾN A — ƯU TIÊN] Máy ĐÃ có 'dotnet' native trên Linux (bản: $dv). Nếu app của bạn là .NET ĐA NỀN TẢNG (không gọi API chỉ-có-trên-Windows như WPF/WinForms/Win32 P/Invoke), hãy chạy THẲNG, KHÔNG qua Wine: 'dotnet <ứng-dụng>.dll' (hoặc './<ứng-dụng>' nếu là bản self-contained Linux). Đây là tuyến đúng + ổn định nhất cho .NET đa nền tảng."
+  else
+    log_info "[TUYẾN A — ƯU TIÊN] 'dotnet' native CHƯA có trên máy này. Nếu app là .NET đa nền tảng, tuyến ĐÚNG là cài .NET SDK/Runtime cho LINUX rồi chạy 'dotnet <ứng-dụng>.dll' — KHÔNG qua Wine. (NaMiOS không bó sẵn .NET Linux; admin cài theo nhu cầu.)"
+  fi
+  log_warn "[LƯU Ý] App .NET Core dạng WinForms/WPF (CHỈ chạy được trên Windows) KHÔNG chạy bằng 'dotnet' Linux — chỉ khi đó mới cân nhắc TUYẾN B bên dưới."
+
+  if [ -z "$prefix_verb" ]; then
+    log_info "[TUYẾN B — opt-in] Nếu BUỘC chạy .exe .NET Core/5–8 của Windows TRONG prefix Wine: cần cài .NET (Desktop) Runtime của Microsoft cho WINDOWS vào prefix (KHÔNG phải Mono). NaMiOS KHÔNG bó sẵn + KHÔNG tự tải. Gọi tường minh khi cần: 'namios-wine-capsule prepare-dotnet-core ${app_id:-<app-id>} --prefix-runtime <dotnetdesktop8|dotnet8|...>' (winetricks tải payload Microsoft lúc đó, cần Internet). Danh sách verb: '--list-runtimes'. Chi tiết: docs/wine/DOTNET-CORE-WINE.md."
+    return 0
+  fi
+
+  # --prefix-runtime -> cài THẬT vào prefix (TUYẾN B, opt-in tường minh).
+  validate_app_id "$app_id" || return 0
+  capsule_paths "$app_id"
+  if [ ! -d "$PREFIX_DIR" ]; then
+    log_err "Capsule '$app_id' chưa tồn tại — chạy 'namios-wine-capsule create $app_id' trước."
+    return 0
+  fi
+  if ! dotnet_core_verb_is_allowed "$prefix_verb"; then
+    log_err ".NET Core: '$prefix_verb' không nằm trong danh sách verb .NET Core cho phép (chống verb tuỳ ý). Xem 'prepare-dotnet-core --list-runtimes'."
+    return 0
+  fi
+  if ! have wine; then
+    log_err ".NET Core: không tìm thấy 'wine' trên máy này (nguồn gói: 0660-dotnet-compat.list.chroot)."
+    return 0
+  fi
+  if ! have winetricks; then
+    log_err ".NET Core: máy chưa cài 'winetricks' — không cài được .NET Runtime cho Windows vào prefix (nguồn gói: 0660-dotnet-compat.list.chroot). Cân nhắc TUYẾN A (dotnet native) thay vì Wine."
+    return 0
+  fi
+
+  log_warn ".NET Core: SẮP cài '$prefix_verb' (.NET/.NET Desktop Runtime của Microsoft cho WINDOWS) vào riêng prefix '$app_id' qua winetricks. Bước này TẢI payload TỪ MÁY CHỦ MICROSOFT (cần Internet), nặng, theo-app, CÓ THỂ thất bại một phần. Đây KHÔNG phải Mono. 'cài xong' KHÔNG chứng minh app chạy đúng (ADR-0015)."
+  log_info ".NET Core: đang cài '$prefix_verb' qua winetricks… (log: $CAPSULE_DIR/winetricks.log)"
+  local rc=0
+  env WINEPREFIX="$PREFIX_DIR" winetricks -q "$prefix_verb" >>"$CAPSULE_DIR/winetricks.log" 2>&1 || rc=$?
+  if [ "$rc" = 0 ]; then
+    log_info ".NET Core: winetricks báo cài '$prefix_verb' XONG (mã 0). LƯU Ý trung thực: 'cài xong' KHÔNG chứng minh app .NET Core chạy đúng trong Wine — vẫn phải chạy công việc thật (quy tắc vàng ADR-0015). Nhắc lại: với .NET đa nền tảng, TUYẾN A (dotnet native) vẫn đáng ưu tiên."
+    _py_state_record_winetricks "$STATE_FILE" "$prefix_verb" "ok" "$(iso_now)"
+  else
+    log_err ".NET Core: cài '$prefix_verb' THẤT BẠI (mã=$rc) — xem $CAPSULE_DIR/winetricks.log. .NET Core/5–8 chạy TRONG Wine kém trưởng thành hơn tuyến native nhiều; cân nhắc TUYẾN A (dotnet native trên Linux). Có thể winetricks không có verb này trên bản hiện tại."
+    _py_state_record_winetricks "$STATE_FILE" "$prefix_verb" "failed" "$(iso_now)"
+  fi
+}
+
 cmd_list() {
   if [ ! -d "$CAPSULES_ROOT" ] || [ -z "$(ls -A "$CAPSULES_ROOT" 2>/dev/null)" ]; then
     log_info "Chưa có capsule nào tại $CAPSULES_ROOT."
@@ -1212,6 +1438,7 @@ main() {
     create) cmd_create "$@" ;;
     run) cmd_run "$@" ;;
     prepare-dotnet) cmd_prepare_dotnet "$@" ;;
+    prepare-dotnet-core) cmd_prepare_dotnet_core "$@" ;;
     list) cmd_list "$@" ;;
     snapshot) cmd_snapshot "$@" ;;
     restore) cmd_restore "$@" ;;
