@@ -9,16 +9,35 @@ pkexec/argv-safety ở module này, chỉ import ``run_argv`` từ
 ``namios_security`` (nền an toàn dùng chung của cả repo, xem
 ``namios_security/__init__.py``).
 
-CHỈ BA lệnh TĨNH được phép chạy qua đây, KHÔNG có đường nào khác:
-  - ``pkexec apt-get install -y <package_id>`` — ``package_id`` PHẢI đến từ
-    ``InstallPlan.action_payload`` (catalog đã kiểm duyệt).
-  - ``pkexec flatpak install -y flathub <package_id>`` — tương tự.
-  - ``pkexec apt-get install -y <tệp .deb tạm>`` (thêm 12/11/2026, "Vendor
-    .deb auto-install" — xem ``install_deb_from_url``) — phần DUY NHẤT của
-    argv do NGƯỜI DÙNG ảnh hưởng gián tiếp là đường dẫn tệp tạm, nhưng
-    đường dẫn đó do CHÍNH module này sinh ra (``tempfile``, tên ngẫu nhiên,
-    quyền 0600) sau khi đã tải + kiểm chứng xong — văn bản người dùng gõ
-    KHÔNG BAO GIỜ chảy trực tiếp vào argv ở nhánh này.
+MỌI lần cài đặt đi qua MỘT helper đặc quyền CỐ ĐỊNH
+(``/usr/libexec/namios/namios-pkg-helper``, xem ``_PKG_HELPER_PATH``), KHÔNG
+gọi thẳng ``pkexec apt-get``/``pkexec flatpak`` nữa. LÝ DO (sửa lỗi
+boot-test "popup điền mật khẩu hiển thị không ổn định"): gọi thẳng pkexec
+vào apt-get khiến polkit rơi vào action CHUNG
+``org.freedesktop.policykit.exec`` — thông báo do pkexec TỰ sinh, bằng
+TIẾNG ANH, NHÚNG nguyên dòng lệnh dài (kèm đường dẫn .deb tạm) nên KDE
+polkit agent render tràn/chồng chữ. Trỏ pkexec vào helper cố định để polkit
+khớp action ``org.namios.assistant.pkg-install`` (annotation ``exec.path``)
+và hiển thị THÔNG BÁO TĨNH tiếng Việt — xem
+``usr/share/polkit-1/actions/org.namios.assistant.policy``. Việc này CHỈ
+đổi VĂN BẢN hộp thoại, KHÔNG nới quyền: helper tự whitelist đúng ba thao
+tác dưới đây + kiểm tham số, không mở thêm lệnh nào chạy được bằng root.
+
+CHỈ BA thao tác TĨNH được phép chạy qua đây, KHÔNG có đường nào khác (mỗi
+thao tác = một "op" của helper, helper mới chạy công cụ thật):
+  - ``<helper> apt-install-pkg <package_id>`` -> ``apt-get install -y
+    <package_id>`` — ``package_id`` PHẢI đến từ ``InstallPlan.action_payload``
+    (catalog đã kiểm duyệt).
+  - ``<helper> flatpak-install <package_id>`` -> ``flatpak install -y flathub
+    <package_id>`` — tương tự.
+  - ``<helper> apt-install-deb <tệp .deb tạm>`` -> ``apt-get install -y <tệp
+    .deb tạm>`` (thêm 12/11/2026, "Vendor .deb auto-install" — xem
+    ``install_deb_from_url``) — phần DUY NHẤT của argv do NGƯỜI DÙNG ảnh
+    hưởng gián tiếp là đường dẫn tệp tạm, nhưng đường dẫn đó do CHÍNH module
+    này sinh ra (``tempfile``, tên ngẫu nhiên, quyền 0600) sau khi đã tải +
+    kiểm chứng xong — văn bản người dùng gõ KHÔNG BAO GIỜ chảy trực tiếp vào
+    argv ở nhánh này; helper còn kiểm lại magic bytes .deb lần nữa với quyền
+    root (phòng thủ nhiều lớp).
 
 ``package_id``/URL truyền vào các hàm dưới đây PHẢI đến từ
 ``InstallPlan.action_payload``/``InstallPlan.verify_domain`` (tức từ catalog
@@ -33,6 +52,7 @@ docstring ``install_deb_from_url``."""
 
 from __future__ import annotations
 
+import os
 import shutil
 import tempfile
 import urllib.error
@@ -62,6 +82,15 @@ _INSTALL_TIMEOUT_SECONDS = 600.0
 #: Giới hạn độ dài output hiển thị trong hộp thoại kết quả — cùng giá trị
 #: ``namios_antoan.actions._OUTPUT_DISPLAY_LIMIT_CHARS``.
 _OUTPUT_DISPLAY_LIMIT_CHARS = 4000
+
+#: Đường dẫn CỐ ĐỊNH của helper đặc quyền NaMiOS (file tĩnh trong
+#: ``includes.chroot``, được chốt quyền ``root:root 0755`` bởi
+#: ``hooks/normal/0306-namios-pkg-helper.hook.chroot``). pkexec PHẢI được gọi
+#: với ĐÚNG đường dẫn tuyệt đối này thì polkit mới khớp action
+#: ``org.namios.assistant.pkg-install`` (annotation ``exec.path``) và hiện
+#: THÔNG BÁO tiếng Việt TĨNH của NaMiOS thay cho dòng lệnh apt thô. Hằng DUY
+#: NHẤT định nghĩa đường dẫn này (không có nguồn sự thật thứ hai).
+_PKG_HELPER_PATH = "/usr/libexec/namios/namios-pkg-helper"
 
 
 @dataclass(frozen=True)
@@ -112,6 +141,19 @@ def _which(name: str) -> str | None:
     return shutil.which(name)
 
 
+def _resolve_pkg_helper() -> str | None:
+    """Trả ``_PKG_HELPER_PATH`` nếu helper đặc quyền tồn tại & thực thi được
+    trên máy, ngược lại ``None`` — để caller báo lỗi TRUNG THỰC ("thiếu
+    helper") thay vì để pkexec trả mã 127 rồi bị ``_run_privileged`` hiểu
+    nhầm thành "sai mật khẩu". Tách thành hàm riêng để TEST ĐƯỢC nhánh
+    thiếu-helper mà không cần cài thật vào ``/usr/libexec``."""
+
+    helper = Path(_PKG_HELPER_PATH)
+    if helper.is_file() and os.access(helper, os.X_OK):
+        return _PKG_HELPER_PATH
+    return None
+
+
 def _trim_output(text: str) -> str:
     text = text.strip()
     if len(text) <= _OUTPUT_DISPLAY_LIMIT_CHARS:
@@ -119,10 +161,19 @@ def _trim_output(text: str) -> str:
     return text[-_OUTPUT_DISPLAY_LIMIT_CHARS:] + "\n\n[... đã cắt phần đầu, nội dung quá dài ...]"
 
 
-def _run_privileged(argv: list[str], *, timeout: float) -> InstallResult:
-    """Chạy ``argv`` qua ``pkexec`` — y hệt
-    ``namios_antoan.actions._run_privileged`` (xem docstring module cho lý
-    do không viết lại logic này lần thứ hai, chỉ import ``run_argv``)."""
+def _run_privileged(op_argv: list[str], *, timeout: float) -> InstallResult:
+    """Chạy MỘT thao tác cài đặt qua helper đặc quyền cố định:
+    ``pkexec <_PKG_HELPER_PATH> <op> <arg...>`` (``op_argv`` = ``[op,
+    arg...]``). KHÔNG gọi thẳng ``pkexec apt-get``/``pkexec flatpak`` nữa để
+    polkit hiển thị action tiếng Việt TĨNH thay vì dòng lệnh thô — xem
+    docstring module cho lý do (sửa lỗi boot-test "popup không ổn định") và vì
+    sao việc này KHÔNG nới quyền (helper tự whitelist thao tác).
+
+    Phần dịch mã thoát GIỮ NGUYÊN khuôn ``namios_antoan.actions._run_privileged``
+    (126 = từ chối polkit, 127 = sai mật khẩu, khác 0 = lỗi). Mã thoát THẬT
+    của apt-get/flatpak được helper truyền thẳng qua ``exec`` về đây, nên bất
+    biến TC-09-02 ("cài lỗi KHÔNG báo thành công") được giữ nguyên: một lần
+    cài thất bại luôn về ``returncode != 0`` -> ``InstallResult(success=False)``."""
 
     pkexec = _which("pkexec")
     if pkexec is None:
@@ -133,8 +184,18 @@ def _run_privileged(argv: list[str], *, timeout: float) -> InstallResult:
                 "thể xin quyền quản trị một cách an toàn để cài đặt."
             ),
         )
+    helper = _resolve_pkg_helper()
+    if helper is None:
+        return InstallResult(
+            success=False,
+            message=(
+                "Không tìm thấy trình trợ giúp cài đặt NaMiOS "
+                f"({_PKG_HELPER_PATH}) trên máy này — ảnh có thể cài thiếu/hỏng "
+                "gói NaMiOS Assistant. Hãy cài lại hoặc cập nhật NaMiOS Assistant."
+            ),
+        )
     try:
-        result = run_argv([pkexec, *argv], timeout=timeout)
+        result = run_argv([pkexec, helper, *op_argv], timeout=timeout)
     except ExecPolicyError as exc:
         return InstallResult(success=False, message=f"Không thực hiện được: {exc.reason_vi}")
 
@@ -179,27 +240,26 @@ def install_package(*, method: str, package_id: str) -> InstallResult:
         return InstallResult(success=False, message="Thiếu tên gói cần cài — không có gì để làm.")
 
     if method == "apt":
-        apt_get = _which("apt-get")
-        if apt_get is None:
+        if _which("apt-get") is None:
             return InstallResult(success=False, message="Không tìm thấy apt-get trên máy này.")
         # ``package_id`` có thể liệt kê NHIỀU gói cách nhau bằng khoảng trắng
         # (vd "python3-dev python3-venv") — tách thành từng phần tử argv TĨNH,
         # KHÔNG qua shell (vẫn giữ nguyên tắc không chèn lệnh). Một tên gói
-        # đơn -> list một phần tử, hành vi y hệt trước.
+        # đơn -> list một phần tử, hành vi y hệt trước. Helper nhận từng tên
+        # gói là một phần tử argv riêng + kiểm charset trước khi gọi apt-get.
         packages = package_id.split()
         return _run_privileged(
-            [apt_get, "install", "-y", *packages], timeout=_INSTALL_TIMEOUT_SECONDS
+            ["apt-install-pkg", *packages], timeout=_INSTALL_TIMEOUT_SECONDS
         )
 
     if method == "flatpak":
-        flatpak = _which("flatpak")
-        if flatpak is None:
+        if _which("flatpak") is None:
             return InstallResult(
                 success=False,
                 message="Chưa cài Flatpak trên máy này — cần Flatpak để cài qua Flathub.",
             )
         return _run_privileged(
-            [flatpak, "install", "-y", "flathub", package_id], timeout=_INSTALL_TIMEOUT_SECONDS
+            ["flatpak-install", package_id], timeout=_INSTALL_TIMEOUT_SECONDS
         )
 
     return InstallResult(success=False, message=f"Phương thức cài đặt không được hỗ trợ: {method}")
@@ -364,8 +424,9 @@ def _download_to_file(url: str, dest_file: IO[bytes], *, verify_domain: str) -> 
 
 
 def install_deb_from_url(url: str, verify_domain: str) -> InstallResult:
-    """Tải MỘT gói ``.deb`` từ ``url`` rồi cài qua ``pkexec apt-get install -y
-    <tệp tạm>`` — hiện thực "Vendor .deb auto-install" cho catalog entry
+    """Tải MỘT gói ``.deb`` từ ``url`` rồi cài qua helper đặc quyền
+    (``pkexec <helper> apt-install-deb <tệp tạm>`` -> ``apt-get install -y
+    <tệp tạm>``) — hiện thực "Vendor .deb auto-install" cho catalog entry
     ``method == "deb_official"`` (xem ``engine/app_catalog.py``), để "cài
     giúp tôi Chrome/Zoom" THỰC SỰ cài thay vì chỉ mở một trang tải.
 
@@ -389,10 +450,12 @@ def install_deb_from_url(url: str, verify_domain: str) -> InstallResult:
          Content-Type. Sai định dạng -> xoá tệp, trả lỗi trung thực, KHÔNG
          BAO GIỜ thực thi/mở tệp đã tải bằng cách nào khác (vd KHÔNG tự
          đoán đây là archive/script rồi giải nén/chạy).
-      4. CHỈ khi cả ba rào trên pass: ``pkexec apt-get install -y <tệp
-         tạm>`` (apt tự giải quyết dependency cho một ``.deb`` local — đây
-         là cách CHÍNH THỐNG của Debian để cài ``.deb`` local, giống hệt
-         việc người dùng tự tải rồi double-click cài bằng tay hôm nay).
+      4. CHỈ khi cả ba rào trên pass: ``pkexec <helper> apt-install-deb <tệp
+         tạm>`` -> ``apt-get install -y <tệp tạm>`` (apt tự giải quyết
+         dependency cho một ``.deb`` local — đây là cách CHÍNH THỐNG của
+         Debian để cài ``.deb`` local, giống hệt việc người dùng tự tải rồi
+         double-click cài bằng tay hôm nay). Helper còn kiểm LẠI magic bytes
+         .deb với quyền root (phòng thủ nhiều lớp) trước khi gọi apt-get.
 
     LƯU Ý THÀNH THẬT về giới hạn an toàn: maintainer script bên trong một
     gói ``.deb`` hợp lệ (``postinst``/``preinst``/...) VẪN chạy với quyền
@@ -413,16 +476,25 @@ def install_deb_from_url(url: str, verify_domain: str) -> InstallResult:
             ),
         )
 
-    apt_get = _which("apt-get")
-    if apt_get is None:
+    if _which("apt-get") is None:
         return InstallResult(success=False, message="Không tìm thấy apt-get trên máy này.")
-    pkexec = _which("pkexec")
-    if pkexec is None:
+    if _which("pkexec") is None:
         return InstallResult(
             success=False,
             message=(
                 "Không tìm thấy pkexec (gói policykit-1) trên máy này — không "
                 "thể xin quyền quản trị một cách an toàn để cài đặt."
+            ),
+        )
+    # Kiểm sớm (TRƯỚC khi tải) để không tốn công tải một tệp .deb lớn rồi mới
+    # phát hiện ảnh thiếu helper — ``_run_privileged`` vẫn kiểm lại lần nữa.
+    if _resolve_pkg_helper() is None:
+        return InstallResult(
+            success=False,
+            message=(
+                "Không tìm thấy trình trợ giúp cài đặt NaMiOS "
+                f"({_PKG_HELPER_PATH}) trên máy này — ảnh có thể cài thiếu/hỏng "
+                "gói NaMiOS Assistant. Hãy cài lại hoặc cập nhật NaMiOS Assistant."
             ),
         )
 
@@ -448,7 +520,7 @@ def install_deb_from_url(url: str, verify_domain: str) -> InstallResult:
             )
 
         return _run_privileged(
-            [apt_get, "install", "-y", str(tmp_path)], timeout=_INSTALL_TIMEOUT_SECONDS
+            ["apt-install-deb", str(tmp_path)], timeout=_INSTALL_TIMEOUT_SECONDS
         )
     finally:
         try:

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  NaMiOS Assistant — polkit action cho CÀI ĐẶT phần mềm "1 chạm" (App &
+  Driver Concierge, xem opt/namios/namios_assistant-src/engine/installer.py).
+
+  VÌ SAO cần file này (phát hiện boot-test "popup điền mật khẩu hiển thị
+  không ổn định"): trước đây nAssistant gọi thẳng ``pkexec apt-get install
+  -y <...>``. pkexec khi KHÔNG có action riêng cho chương trình đích sẽ dùng
+  action CHUNG ``org.freedesktop.policykit.exec`` — thông báo của action đó
+  do pkexec TỰ sinh, bằng TIẾNG ANH, và NHÚNG nguyên dòng lệnh dài (kèm
+  đường dẫn tệp .deb tạm) vào câu "Authentication is needed to run `...`".
+  KDE polkit agent hiển thị chuỗi dài đó bị tràn/chồng chữ = "không ổn
+  định" + không phải tiếng Việt.
+
+  CÁCH SỬA (KHÔNG nới quyền): trỏ action này vào MỘT helper CỐ ĐỊNH đã được
+  viết chặt (``/usr/libexec/namios/namios-pkg-helper``) qua annotation
+  ``org.freedesktop.policykit.exec.path``. Khi nАssistant gọi ``pkexec
+  /usr/libexec/namios/namios-pkg-helper <op> <arg>``, polkit khớp đường dẫn
+  đó với action NÀY và hiển thị ĐÚNG ``<message>`` TĨNH tiếng Việt dưới đây
+  — KHÔNG còn nhúng dòng lệnh apt thô. Helper mới là thứ quyết định ĐƯỢC
+  phép chạy gì (whitelist cài gói/.deb/flatpak + kiểm tham số); action này
+  chỉ đổi VĂN BẢN hộp thoại + yêu cầu xác thực quản trị, KHÔNG mở thêm bất
+  kỳ lệnh nào chạy được bằng root.
+
+  verified_on_host: NO — không render được hộp thoại polkit trong môi
+  trường phát triển headless hiện tại; đây là bản sửa ĐÃ CHẨN ĐOÁN, cần xác
+  nhận BẰNG MẮT trên lần build/boot-test desktop kế tiếp.
+-->
+<policyconfig>
+  <vendor>NaMiOS</vendor>
+  <vendor_url>https://namios.example</vendor_url>
+
+  <action id="org.namios.assistant.pkg-install">
+    <description>Cài đặt phần mềm qua NaMiOS Assistant</description>
+    <description xml:lang="en">Install software via NaMiOS Assistant</description>
+    <message>NaMiOS cần quyền quản trị để cài đặt phần mềm.</message>
+    <message xml:lang="en">NaMiOS needs administrator rights to install software.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/namios/namios-pkg-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

@@ -1,0 +1,133 @@
+#!/bin/bash
+# NaMiOS — helper ĐẶC QUYỀN cho cài đặt phần mềm "1 chạm" (App & Driver
+# Concierge). Đây là chương trình DUY NHẤT mà nAssistant chạy qua ``pkexec``;
+# polkit khớp đường dẫn tuyệt đối của file này với action
+# ``org.namios.assistant.pkg-install`` (xem
+# /usr/share/polkit-1/actions/org.namios.assistant.policy) nên hộp thoại xác
+# thực hiển thị THÔNG BÁO TĨNH tiếng Việt của NaMiOS thay vì dòng lệnh apt thô
+# (sửa lỗi boot-test "popup điền mật khẩu hiển thị không ổn định").
+#
+# NGUYÊN TẮC AN TOÀN (KHÔNG nới quyền so với bản gọi thẳng pkexec apt-get):
+#   * CHỈ BA thao tác được phép, đúng BA thao tác installer.py vẫn làm — không
+#     có "run command" tùy ý, không nhận chuỗi lệnh, không qua shell nối chuỗi.
+#       1. apt-install-pkg <pkg> [pkg ...]  -> apt-get install -y <pkg...>
+#       2. apt-install-deb <đường-dẫn.deb>  -> apt-get install -y <path>
+#       3. flatpak-install <app-id>         -> flatpak install -y flathub <id>
+#   * MỌI tham số được KIỂM: tên gói/app-id theo charset chặt (không khoảng
+#     trắng, không ký tự shell, KHÔNG bắt đầu bằng '-' nên không chèn được cờ
+#     cho apt/flatpak); đường dẫn .deb phải TUYỆT ĐỐI, là file thường (không
+#     symlink) VÀ có magic bytes gói Debian thật (cùng triết lý
+#     ``installer._looks_like_deb`` — không tin đuôi tên tệp).
+#   * argv TĨNH: dùng mảng + "exec" chạy thẳng công cụ thật, KHÔNG eval, KHÔNG
+#     ``sh -c``, không nội suy tham số vào một dòng lệnh.
+#   * TRUNG THỰC mã lỗi (giữ bất biến TC-09-02 "cài lỗi KHÔNG báo thành
+#     công"): "exec" làm mã thoát THẬT của apt-get/flatpak truyền thẳng qua
+#     pkexec về installer.py. Lỗi tham số của chính helper dùng mã 2, thiếu
+#     công cụ dùng mã 3 — CỐ Ý TRÁNH 126/127 (pkexec dành riêng cho "người
+#     dùng từ chối" / "sai mật khẩu"; installer.py diễn giải hai mã đó, không
+#     được để helper chiếm nhầm).
+#
+# verified_on_host: NO — logic kiểm bằng ``bash -n`` + đọc lại; hành vi THẬT
+# qua pkexec + hộp thoại polkit CHƯA xác nhận trên desktop thật (cần boot-test).
+
+set -euo pipefail
+
+# PATH tối thiểu, tường minh (pkexec vốn đã đặt secure-path; khai báo lại để
+# không phụ thuộc môi trường gọi). KHÔNG kế thừa PATH tùy ý của người gọi.
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+PROG="namios-pkg-helper"
+
+die_usage() {
+    # Mã 2 = lỗi THAM SỐ của helper (KHÔNG phải 126/127 của pkexec).
+    echo "${PROG}: ${1}" >&2
+    exit 2
+}
+
+die_missing_tool() {
+    # Mã 3 = thiếu công cụ hệ thống (apt-get/flatpak) — tách khỏi lỗi tham số.
+    echo "${PROG}: ${1}" >&2
+    exit 3
+}
+
+# Tên gói Debian / id Flatpak an toàn: bắt đầu bằng chữ-số, phần còn lại chỉ
+# gồm chữ-số và '+ . - _'. CHẶN khoảng trắng + mọi ký tự shell + dấu '-' đầu
+# (nên không chèn được cờ dòng lệnh cho apt-get/flatpak).
+_valid_token() {
+    [[ "${1}" =~ ^[A-Za-z0-9][A-Za-z0-9+._-]*$ ]]
+}
+
+if [ "$#" -lt 1 ]; then
+    die_usage "thiếu thao tác (apt-install-pkg | apt-install-deb | flatpak-install)"
+fi
+
+OP="${1}"
+shift
+
+case "${OP}" in
+    apt-install-pkg)
+        if [ "$#" -lt 1 ]; then
+            die_usage "apt-install-pkg: thiếu tên gói cần cài"
+        fi
+        for pkg in "$@"; do
+            if ! _valid_token "${pkg}"; then
+                die_usage "apt-install-pkg: tên gói không hợp lệ: '${pkg}'"
+            fi
+        done
+        APT_GET="$(command -v apt-get || true)"
+        if [ -z "${APT_GET}" ]; then
+            die_missing_tool "không tìm thấy apt-get trên máy này"
+        fi
+        # argv TĨNH — các phần tử "$@" đã qua _valid_token, không có ký tự shell.
+        exec "${APT_GET}" install -y "$@"
+        ;;
+
+    apt-install-deb)
+        if [ "$#" -ne 1 ]; then
+            die_usage "apt-install-deb: cần ĐÚNG một đường dẫn tệp .deb"
+        fi
+        DEB_PATH="${1}"
+        case "${DEB_PATH}" in
+            /*) : ;;  # phải là đường dẫn TUYỆT ĐỐI
+            *) die_usage "apt-install-deb: đường dẫn phải tuyệt đối: '${DEB_PATH}'" ;;
+        esac
+        if [ -L "${DEB_PATH}" ]; then
+            die_usage "apt-install-deb: từ chối symlink (chống tráo mục tiêu): '${DEB_PATH}'"
+        fi
+        if [ ! -f "${DEB_PATH}" ]; then
+            die_usage "apt-install-deb: không phải tệp thường hoặc không tồn tại: '${DEB_PATH}'"
+        fi
+        # Magic bytes gói Debian: "!<arch>\ndebian-binary" (21 byte đầu) — đọc
+        # byte THẬT (hex) rồi so khớp, KHÔNG tin đuôi tên tệp (cùng triết lý
+        # installer._looks_like_deb). 42 ký tự hex = 21 byte magic.
+        _DEB_MAGIC_HEX="213c617263683e0a64656269616e2d62696e617279"
+        magic="$(od -An -v -N 21 -tx1 -- "${DEB_PATH}" 2>/dev/null | tr -d ' \n')"
+        if [ "${magic}" != "${_DEB_MAGIC_HEX}" ]; then
+            die_usage "apt-install-deb: tệp KHÔNG phải gói Debian (.deb) hợp lệ (sai magic bytes)"
+        fi
+        APT_GET="$(command -v apt-get || true)"
+        if [ -z "${APT_GET}" ]; then
+            die_missing_tool "không tìm thấy apt-get trên máy này"
+        fi
+        exec "${APT_GET}" install -y "${DEB_PATH}"
+        ;;
+
+    flatpak-install)
+        if [ "$#" -ne 1 ]; then
+            die_usage "flatpak-install: cần ĐÚNG một app-id Flathub"
+        fi
+        APP_ID="${1}"
+        if ! _valid_token "${APP_ID}"; then
+            die_usage "flatpak-install: app-id không hợp lệ: '${APP_ID}'"
+        fi
+        FLATPAK="$(command -v flatpak || true)"
+        if [ -z "${FLATPAK}" ]; then
+            die_missing_tool "chưa cài Flatpak trên máy này"
+        fi
+        exec "${FLATPAK}" install -y flathub "${APP_ID}"
+        ;;
+
+    *)
+        die_usage "thao tác không được hỗ trợ: '${OP}' (chỉ apt-install-pkg | apt-install-deb | flatpak-install)"
+        ;;
+esac

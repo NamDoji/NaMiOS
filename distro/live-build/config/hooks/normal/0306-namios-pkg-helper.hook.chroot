@@ -1,0 +1,46 @@
+#!/bin/bash
+# NaMiOS — đặt quyền + xác minh helper ĐẶC QUYỀN cài phần mềm cho nAssistant.
+#
+# Hai file tĩnh đã được config/includes.chroot copy sẵn vào ảnh (xem
+# ``includes.chroot/usr/libexec/namios/namios-pkg-helper`` +
+# ``includes.chroot/usr/share/polkit-1/actions/org.namios.assistant.policy``
+# ở repo gốc). Hook này KHÔNG tạo/đổi nội dung chúng — chỉ CHỐT quyền để
+# pkexec/polkit chấp nhận, và THẤT BẠI build nếu thiếu (không build giả một
+# nAssistant mà hộp thoại cài đặt vẫn hỏng).
+#
+# VÌ SAO cần hook (không chỉ dựa exec-bit trong includes.chroot): pkexec TỪ
+# CHỐI chạy một chương trình đích nếu nó KHÔNG thuộc root HOẶC ghi được bởi
+# group/other. Hook này ép ``root:root`` + ``0755`` để điều kiện đó CHẮC CHẮN
+# đúng bất kể quyền file lúc checkout/giải nén.
+#
+# Mirror khuôn an toàn của các hook khác: set -euo pipefail; KHÔNG curl|bash;
+# KHÔNG eval; KHÔNG tải/thực thi nội dung từ xa; chỉ chmod/chown + kiểm tra
+# file tĩnh đã có sẵn trong ảnh.
+#
+# verified_on_host: NO — hook CHƯA chạy qua ``lb build`` thật (không có
+# live-build trên container phát triển); đã kiểm ``bash -n`` + đọc lại.
+
+set -euo pipefail
+
+HELPER="/usr/libexec/namios/namios-pkg-helper"
+POLICY="/usr/share/polkit-1/actions/org.namios.assistant.policy"
+
+if [ ! -f "${HELPER}" ]; then
+    echo "namios-hook 0306: khong thay ${HELPER} - includes.chroot chua copy helper (kiem tra config/includes.chroot/usr/libexec/namios/namios-pkg-helper)" >&2
+    exit 1
+fi
+
+if [ ! -f "${POLICY}" ]; then
+    echo "namios-hook 0306: khong thay ${POLICY} - includes.chroot chua copy polkit action (kiem tra config/includes.chroot/usr/share/polkit-1/actions/org.namios.assistant.policy)" >&2
+    exit 1
+fi
+
+# pkexec BAT BUOC: chuong trinh dich thuoc root va khong ghi duoc boi group/other.
+chown root:root "${HELPER}"
+chmod 0755 "${HELPER}"
+
+# File polkit action chi can doc duoc boi polkitd (root doc).
+chown root:root "${POLICY}"
+chmod 0644 "${POLICY}"
+
+echo "namios-hook 0306: da chot quyen helper ${HELPER} (root:root 0755) + polkit action ${POLICY} (0644). CAN kiem thu that hop thoai polkit tren desktop - verified_on_host: NO"
