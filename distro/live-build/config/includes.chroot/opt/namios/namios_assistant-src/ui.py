@@ -39,6 +39,7 @@ from PySide6.QtCore import (  # type: ignore[import-not-found]
 )
 from PySide6.QtGui import QDesktopServices, QGuiApplication  # type: ignore[import-not-found]
 from PySide6.QtWidgets import (  # type: ignore[import-not-found]
+    QCheckBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -251,18 +252,7 @@ class AssistantWindow(QMainWindow):
 
         root_layout.addWidget(self._build_header())
 
-        status_text = (
-            t(
-                "assistant.ui.status.online_configured",
-                lang=self._lang,
-                model=self._engine.online_model_name or "",
-            )
-            if self._engine.online_configured
-            else t("assistant.ui.status.offline_only", lang=self._lang)
-        )
-        status_banner = QLabel(status_text)
-        status_banner.setObjectName("StatusBanner")
-        root_layout.addWidget(status_banner)
+        root_layout.addWidget(self._build_status_area())
 
         self._transcript = QListWidget()
         self._transcript.setObjectName("Transcript")
@@ -280,6 +270,79 @@ class AssistantWindow(QMainWindow):
         root_layout.addWidget(footer)
 
         self._show_intro()
+
+    def _build_status_area(self) -> QWidget:
+        """Khu trạng thái: banner nguồn (NỘI BỘ / trực tuyến / chỉ-KB) +
+        dòng riêng tư khi dùng não nội bộ + CÔNG TẮC bật/tắt não nội bộ.
+
+        Honest UX: banner nói ĐÚNG backend nào đang được ưu tiên dùng; khi
+        local chưa dùng được, công tắc đi kèm lý do trung thực (chưa tải / máy
+        yếu / thiếu runtime / đang tắt) — xem ``engine/local_backend.py``."""
+
+        container = QWidget()
+        container.setObjectName("StatusArea")
+        layout = QVBoxLayout(container)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(2)
+
+        self._status_banner = QLabel()
+        self._status_banner.setObjectName("StatusBanner")
+        self._status_banner.setWordWrap(True)
+        layout.addWidget(self._status_banner)
+
+        self._privacy_line = QLabel(t("assistant.ui.status.local_privacy", lang=self._lang))
+        self._privacy_line.setObjectName("PrivacyLine")
+        self._privacy_line.setWordWrap(True)
+        layout.addWidget(self._privacy_line)
+
+        # Công tắc não nội bộ — ``None`` (auto) coi như đang bật nếu máy đủ sức.
+        self._local_toggle = QCheckBox(t("assistant.ui.local.toggle_label", lang=self._lang))
+        self._local_toggle.setObjectName("LocalBrainToggle")
+        self._local_toggle.setChecked(self._engine.local_available)
+        self._local_toggle.toggled.connect(self._on_local_toggle)
+        layout.addWidget(self._local_toggle)
+
+        self._refresh_status_area()
+        return container
+
+    def _on_local_toggle(self, checked: bool) -> None:
+        """Bật/tắt não nội bộ lúc chạy (ghi đè auto) rồi cập nhật banner. KHÔNG
+        tự tải model — nếu bật mà chưa tải, banner nói rõ "chưa tải"."""
+
+        self._engine.set_local_enabled(checked)
+        self._refresh_status_area()
+
+    def _refresh_status_area(self) -> None:
+        """Cập nhật banner + dòng riêng tư theo trạng thái backend hiện tại."""
+
+        if self._engine.local_available:
+            self._status_banner.setText(
+                t(
+                    "assistant.ui.status.local_model",
+                    lang=self._lang,
+                    model=self._engine.local_model_name or "",
+                )
+            )
+            self._privacy_line.setVisible(True)
+        else:
+            if self._engine.online_configured:
+                self._status_banner.setText(
+                    t(
+                        "assistant.ui.status.online_configured",
+                        lang=self._lang,
+                        model=self._engine.online_model_name or "",
+                    )
+                )
+            else:
+                self._status_banner.setText(
+                    t("assistant.ui.status.offline_only", lang=self._lang)
+                )
+            self._privacy_line.setVisible(False)
+            reason = self._engine.local_unavailable_reason
+            if reason is not None:
+                self._status_banner.setToolTip(
+                    t(f"assistant.ui.local.reason.{reason}", lang=self._lang)
+                )
 
     def _show_intro(self) -> None:
         """Lời chào + vài gợi ý khởi đầu bấm-được (lấy NGUYÊN VĂN tiêu đề entry

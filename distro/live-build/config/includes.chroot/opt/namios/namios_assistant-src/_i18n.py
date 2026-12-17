@@ -62,6 +62,14 @@ _VI: dict[str, str] = {
         "Backend AI trực tuyến không trả lời được ({reason}) — đang hiển thị "
         "KB ngoại tuyến thay thế."
     ),
+    "assistant.engine.note.local_llm": (
+        "Trả lời từ model AI NỘI BỘ ({model}) — chạy trên máy bạn, KHÔNG gửi "
+        "dữ liệu ra ngoài."
+    ),
+    "assistant.engine.note.local_fallback": (
+        "Bộ não AI nội bộ không trả lời được ({reason}) — đang hiển thị KB "
+        "ngoại tuyến thay thế."
+    ),
     # --- engine: App & Driver Concierge (catalog cài đặt/driver đã kiểm duyệt) ---
     "assistant.engine.catalog.found_app": (
         "Đã tìm thấy trong kho đã kiểm duyệt của NaMi: **{title}**. Xem "
@@ -105,6 +113,28 @@ _VI: dict[str, str] = {
     "assistant.ui.status.online_configured": (
         "Chế độ: Model AI trực tuyến ({model}) + KB ngoại tuyến dự phòng nếu model lỗi."
     ),
+    "assistant.ui.status.local_model": (
+        "Chế độ: AI NỘI BỘ ({model}) chạy trên máy — KB ngoại tuyến dự phòng nếu lỗi."
+    ),
+    "assistant.ui.status.local_privacy": (
+        "Chạy hoàn toàn trên máy bạn — không gửi dữ liệu ra ngoài."
+    ),
+    "assistant.ui.local.toggle_label": "Dùng bộ não AI nội bộ (chạy trên máy)",
+    "assistant.ui.local.reason.local_disabled": (
+        "AI nội bộ đang TẮT. Bật công tắc để dùng não chạy trên máy (nếu đã tải)."
+    ),
+    "assistant.ui.local.reason.local_weak_machine": (
+        "Máy chưa đủ RAM (khuyến nghị ≥ 8 GB) để chạy AI nội bộ an toàn — đang "
+        "dùng KB ngoại tuyến."
+    ),
+    "assistant.ui.local.reason.local_no_brain": (
+        "Chưa tải bộ não AI nội bộ. Dùng \"Tải não AI\" để tải một lần (có kiểm "
+        "tra toàn vẹn)."
+    ),
+    "assistant.ui.local.reason.local_no_runtime": (
+        "Thiếu runtime llama.cpp cho AI nội bộ trên máy này — đang dùng KB ngoại tuyến."
+    ),
+    "assistant.ui.button.download_brain": "Tải não AI",
     "assistant.ui.footer.disclaimer": (
         "Trợ lý này chỉ ĐỌC/GIẢI THÍCH — không tự thay đổi cấu hình hay cài/gỡ "
         "gì trên máy bạn."
@@ -225,6 +255,12 @@ _EN: dict[str, str] = {
     "assistant.engine.note.online_fallback": (
         "The online AI backend could not answer ({reason}) — showing the offline KB instead."
     ),
+    "assistant.engine.note.local_llm": (
+        "Answer from the LOCAL AI model ({model}) — runs on your machine, nothing leaves it."
+    ),
+    "assistant.engine.note.local_fallback": (
+        "The local AI brain could not answer ({reason}) — showing the offline KB instead."
+    ),
     "assistant.engine.catalog.found_app": (
         "Found in NaMi's curated catalog: **{title}**. See the install plan below."
     ),
@@ -263,6 +299,28 @@ _EN: dict[str, str] = {
     "assistant.ui.status.online_configured": (
         "Mode: online AI model ({model}) + offline KB fallback if the model fails."
     ),
+    "assistant.ui.status.local_model": (
+        "Mode: LOCAL AI ({model}) running on your machine — offline KB fallback if it fails."
+    ),
+    "assistant.ui.status.local_privacy": (
+        "Runs entirely on your machine — nothing is sent anywhere."
+    ),
+    "assistant.ui.local.toggle_label": "Use the local AI brain (runs on your machine)",
+    "assistant.ui.local.reason.local_disabled": (
+        "Local AI is OFF. Turn the switch on to use an on-device brain (if downloaded)."
+    ),
+    "assistant.ui.local.reason.local_weak_machine": (
+        "This machine doesn't have enough RAM (≥ 8 GB recommended) to run local AI "
+        "safely — using the offline KB."
+    ),
+    "assistant.ui.local.reason.local_no_brain": (
+        "The local AI brain isn't downloaded yet. Use \"Download AI brain\" to fetch "
+        "it once (integrity-checked)."
+    ),
+    "assistant.ui.local.reason.local_no_runtime": (
+        "The llama.cpp runtime for local AI is missing on this machine — using the offline KB."
+    ),
+    "assistant.ui.button.download_brain": "Download AI brain",
     "assistant.ui.footer.disclaimer": (
         "This assistant only READS/EXPLAINS — it never changes settings or "
         "installs/removes anything on your machine."

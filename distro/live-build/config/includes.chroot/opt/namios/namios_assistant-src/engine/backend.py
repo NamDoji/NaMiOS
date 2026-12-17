@@ -23,6 +23,7 @@ from namios_assistant.engine.task_catalog import (
     TaskPlan,
     resolve_task_lookup,
 )
+from namios_assistant.engine.local_backend import LocalBackendError, LocalLlmBackend
 from namios_assistant.engine.offline_backend import OfflineKbBackend
 from namios_assistant.engine.online_backend import OnlineBackendError, OnlineLlmBackend
 from namios_assistant.engine.related_tools import RelatedTool
@@ -31,7 +32,7 @@ from namios_security import redact_text
 
 __all__ = ["AssistantAnswer", "AssistantEngine"]
 
-AnswerSource = Literal["offline_kb", "online_llm"]
+AnswerSource = Literal["offline_kb", "online_llm", "local_llm"]
 
 
 @dataclass(frozen=True)
@@ -84,10 +85,15 @@ class AssistantEngine:
         *,
         config: AssistantConfig | None = None,
         knowledge_base: KnowledgeBase | None = None,
+        online_backend: OnlineLlmBackend | None = None,
+        local_backend: LocalLlmBackend | None = None,
     ) -> None:
         self._config = config if config is not None else load_config()
         self._offline = OfflineKbBackend(knowledge_base)
-        self._online = OnlineLlmBackend(self._config)
+        self._online = online_backend if online_backend is not None else OnlineLlmBackend(self._config)
+        # ``local_backend`` tiêm được cho test (giả lập is_available/ask); mặc
+        # định dò máy thật (RAM/binary/model) — xem ``engine/local_backend.py``.
+        self._local = local_backend if local_backend is not None else LocalLlmBackend(self._config)
 
     @property
     def online_configured(self) -> bool:
@@ -96,6 +102,36 @@ class AssistantEngine:
     @property
     def online_model_name(self) -> str | None:
         return self._config.model
+
+    @property
+    def local_available(self) -> bool:
+        """``True`` khi có bộ não AI nội bộ sẵn sàng (đã bật + đủ máy + đã tải
+        não + có binary) — UI đọc để vẽ banner "chạy trên máy"."""
+
+        return self._local.is_available
+
+    @property
+    def local_model_name(self) -> str | None:
+        return self._local.model_label
+
+    @property
+    def local_unavailable_reason(self) -> str | None:
+        """Mã lý do vì sao não nội bộ chưa dùng được (``None`` nếu đang dùng
+        được) — UI ánh xạ sang câu giải thích trung thực."""
+
+        return self._local.unavailable_reason
+
+    @property
+    def backend_priority(self) -> str:
+        return self._config.backend_priority
+
+    def set_local_enabled(self, enabled: bool | None) -> None:
+        """Công tắc BẬT/TẮT não nội bộ lúc chạy (UI gọi). ``None`` = auto
+        (theo máy). Dựng lại ``LocalLlmBackend`` với config mới, tái dùng kết
+        quả dò phần cứng đã có (không dò lại /proc/meminfo mỗi lần bấm)."""
+
+        self._config = replace(self._config, local_enabled=enabled)
+        self._local = LocalLlmBackend(self._config, hardware=self._local.hardware)
 
     @property
     def offline_knowledge_base(self) -> KnowledgeBase:
@@ -220,13 +256,76 @@ class AssistantEngine:
             # ``task_plan`` (tác vụ khớp HOẶC ``OPEN_SETTINGS_FALLBACK``).
             return offline_answer
 
-        if not self._online.is_configured:
-            return offline_answer
+        # Chọn "bộ não free-text" theo THỨ TỰ TRUNG THỰC local -> online -> KB
+        # (privacy-first mặc định: ``backend_priority == "local_first"`` ưu
+        # tiên não NỘI BỘ vì dữ liệu KHÔNG rời máy — roadmap §4.2). CHỈ chọn
+        # MỘT backend (cái usable đầu tiên theo thứ tự ưu tiên); nếu backend
+        # đó LỖI -> rơi thẳng về KB (KHÔNG âm thầm gửi tiếp ra online để giữ
+        # lời hứa riêng tư). Không backend nào usable -> giữ câu trả lời KB.
+        return self._free_text_answer(offline_answer, offline_result, text, resolved)
 
+    def _free_text_answer(
+        self,
+        offline_answer: AssistantAnswer,
+        offline_result,  # OfflineAnswer - tránh import vòng ở type, chỉ đọc field
+        text: str,
+        resolved: Lang,
+    ) -> AssistantAnswer:
+        for kind in self._ordered_brains():
+            if kind == "local" and self._local.is_available:
+                return self._answer_from_local(offline_answer, offline_result, text, resolved)
+            if kind == "online" and self._online.is_configured:
+                return self._answer_from_online(offline_answer, offline_result, text, resolved)
+        return offline_answer
+
+    def _ordered_brains(self) -> tuple[str, ...]:
+        if self._config.backend_priority == "online_first":
+            return ("online", "local")
+        return ("local", "online")
+
+    def _answer_from_local(
+        self, offline_answer: AssistantAnswer, offline_result, text: str, resolved: Lang
+    ) -> AssistantAnswer:
         try:
-            online_text = self._online.ask(
-                text, subsystem=offline_result.subsystem
+            local_text = self._local.ask(text, subsystem=offline_result.subsystem)
+        except LocalBackendError as exc:
+            note = t(
+                "assistant.engine.note.local_fallback",
+                lang=resolved,
+                reason=redact_text(str(exc)),
             )
+            return replace(offline_answer, note=note)
+        except Exception as exc:  # noqa: BLE001 - fail-safe tuyệt đối, xem docstring module
+            note = t(
+                "assistant.engine.note.local_fallback",
+                lang=resolved,
+                reason=redact_text(f"lỗi không lường được: {exc}"),
+            )
+            return replace(offline_answer, note=note)
+
+        note = t(
+            "assistant.engine.note.local_llm",
+            lang=resolved,
+            model=self._local.model_label or "",
+        )
+        return AssistantAnswer(
+            text=local_text,
+            source="local_llm",
+            subsystem=offline_result.subsystem,
+            kb_match_ids=(),
+            note=note,
+            # related_tools/install_plan/task_plan vẫn từ KB/catalog TĨNH —
+            # model (local hay online) KHÔNG BAO GIỜ sinh nút hành động.
+            related_tools=offline_result.related_tools,
+            install_plan=None,
+            task_plan=None,
+        )
+
+    def _answer_from_online(
+        self, offline_answer: AssistantAnswer, offline_result, text: str, resolved: Lang
+    ) -> AssistantAnswer:
+        try:
+            online_text = self._online.ask(text, subsystem=offline_result.subsystem)
         except OnlineBackendError as exc:
             fallback_note = t(
                 "assistant.engine.note.online_fallback",

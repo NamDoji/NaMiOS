@@ -50,6 +50,16 @@ from namios_assistant.engine.app_catalog import (
     resolve_driver,
 )
 from namios_assistant.engine.backend import AssistantAnswer, AssistantEngine
+from namios_assistant.engine.brain_download import (
+    BrainResult,
+    BrainSpec,
+    available_brain_specs,
+    brain_spec_for_tier,
+    download_brain,
+    installed_brain_path,
+    looks_like_gguf,
+    verify_gguf_file,
+)
 from namios_assistant.engine.classify import (
     SUBSYSTEM_DISPLAY_NAMES,
     SUBSYSTEM_KEYWORDS,
@@ -68,7 +78,13 @@ from namios_assistant.engine.installer import (
     is_official_https_url,
     summarize_pack_results,
 )
+from namios_assistant.engine.hardware import (
+    HardwareInfo,
+    detect_hardware,
+    local_ai_supported,
+)
 from namios_assistant.engine.knowledge_base import KBEntry, KBMatch, KnowledgeBase
+from namios_assistant.engine.local_backend import LocalBackendError, LocalLlmBackend
 from namios_assistant.engine.ocr import OcrResult, ocr_image
 from namios_assistant.engine.offline_backend import OfflineAnswer, OfflineKbBackend
 from namios_assistant.engine.online_backend import OnlineBackendError, OnlineLlmBackend
@@ -127,6 +143,19 @@ __all__ = [
     "OfflineKbBackend",
     "OnlineBackendError",
     "OnlineLlmBackend",
+    "LocalBackendError",
+    "LocalLlmBackend",
+    "HardwareInfo",
+    "detect_hardware",
+    "local_ai_supported",
+    "BrainSpec",
+    "BrainResult",
+    "available_brain_specs",
+    "brain_spec_for_tier",
+    "download_brain",
+    "installed_brain_path",
+    "looks_like_gguf",
+    "verify_gguf_file",
     "OcrResult",
     "ocr_image",
     "RelatedTool",

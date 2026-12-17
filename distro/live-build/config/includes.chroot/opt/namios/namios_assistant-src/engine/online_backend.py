@@ -14,22 +14,22 @@ AN TOÀN: đây là MỘT lệnh gọi HTTPS lấy dữ liệu JSON do chính op
 hình đích đến (``base_url`` không phải do input người dùng/trang web suy ra)
 — không phải ``curl|bash``, không ``eval``, không thực thi nội dung trả về;
 phản hồi CHỈ được đọc như văn bản (``choices[0].message.content``) để hiển
-thị, không bao giờ được thực thi."""
+thị, không bao giờ được thực thi.
+
+Đường HTTP thật (POST ``/chat/completions`` qua ``urllib``) đã được tách sang
+``engine/openai_chat.py`` để DÙNG CHUNG với ``LocalLlmBackend`` (llama-server
+loopback nói cùng giao thức) — module này chỉ còn lo phần RIÊNG của online:
+đọc cấu hình operator, đính ``Authorization``, và DỊCH lỗi transport sang câu
+tiếng Việt nói rõ "API trực tuyến" (khác với câu "não nội bộ" của local)."""
 
 from __future__ import annotations
 
-import json
-import urllib.error
-import urllib.request
 from dataclasses import dataclass
 
 from namios_assistant.config import AssistantConfig
+from namios_assistant.engine.openai_chat import ChatTransportError, post_chat_completion
 
 __all__ = ["OnlineBackendError", "OnlineLlmBackend"]
-
-#: Chặn đọc phản hồi vô hạn (phòng server trả về một luồng khổng lồ/kẹt) —
-#: 2 MB đủ rộng cho một câu trả lời chat text, không hợp lý để lớn hơn nhiều.
-_MAX_RESPONSE_BYTES = 2_000_000
 
 _DEFAULT_SYSTEM_PROMPT_VI = (
     "Bạn là Trợ lý, một trợ lý kỹ thuật nói tiếng Việt (có thể trả "
@@ -93,52 +93,37 @@ class OnlineLlmBackend:
         if subsystem:
             user_content = f"[subsystem đoán được: {subsystem}]\n{prompt}"
 
-        payload = {
-            "model": self._config.model,
-            "messages": [
-                {"role": "system", "content": effective_system_prompt},
-                {"role": "user", "content": user_content},
-            ],
-            "temperature": 0.2,
-        }
-
-        url = self._config.base_url.rstrip("/") + "/chat/completions"
-        request = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            method="POST",
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {self._config.api_key}",
-            },
-        )
+        messages = [
+            {"role": "system", "content": effective_system_prompt},
+            {"role": "user", "content": user_content},
+        ]
 
         try:
-            with urllib.request.urlopen(
-                request, timeout=self._config.request_timeout_seconds
-            ) as response:
-                raw = response.read(_MAX_RESPONSE_BYTES)
-        except urllib.error.HTTPError as exc:
-            raise OnlineBackendError(
-                f"API trực tuyến trả mã lỗi HTTP {exc.code}."
-            ) from exc
-        except urllib.error.URLError as exc:
-            raise OnlineBackendError(
-                f"Không gọi được API trực tuyến (mạng/DNS/timeout): {exc.reason}."
-            ) from exc
-        except TimeoutError as exc:
-            raise OnlineBackendError("API trực tuyến không phản hồi kịp thời (timeout).") from exc
+            return post_chat_completion(
+                base_url=self._config.base_url,
+                model=self._config.model,
+                messages=messages,
+                timeout=self._config.request_timeout_seconds,
+                api_key=self._config.api_key,
+            )
+        except ChatTransportError as exc:
+            raise OnlineBackendError(self._reason_for(exc)) from exc
 
-        try:
-            parsed = json.loads(raw)
-            content = parsed["choices"][0]["message"]["content"]
-        except (json.JSONDecodeError, KeyError, IndexError, TypeError) as exc:
-            raise OnlineBackendError(
+    @staticmethod
+    def _reason_for(exc: ChatTransportError) -> str:
+        """Dịch ``ChatTransportError`` (độc lập ngôn ngữ) sang câu tiếng Việt
+        nói rõ đây là lỗi "API trực tuyến" — GIỮ NGUYÊN VĂN các thông điệp của
+        bản gốc để không đổi hành vi/nhãn nguồn hiển thị cho người dùng."""
+
+        if exc.kind == "http":
+            return f"API trực tuyến trả mã lỗi HTTP {exc.http_status}."
+        if exc.kind == "network":
+            return f"Không gọi được API trực tuyến (mạng/DNS/timeout): {exc.detail}."
+        if exc.kind == "timeout":
+            return "API trực tuyến không phản hồi kịp thời (timeout)."
+        if exc.kind == "bad_format":
+            return (
                 "Phản hồi từ API trực tuyến không đúng định dạng mong đợi "
                 "(choices[0].message.content)."
-            ) from exc
-
-        if not isinstance(content, str) or not content.strip():
-            raise OnlineBackendError("API trực tuyến trả nội dung rỗng.")
-
-        return content.strip()
+            )
+        return "API trực tuyến trả nội dung rỗng."
