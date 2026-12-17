@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0",
+  "app": "eTax / Thuế điện tử (nộp, ký, nộp thuế)",
+  "app_id": "etax",
+  "aliases": ["etax", "thue dien tu", "thuedientu", "nop thue", "ky so thue"],
+  "category": "thue",
+  "version": "web",
+  "hash_sha256": null,
+  "input_kind": "web",
+  "dotnet_world": "none",
+  "route": "web",
+  "route_source": "tester-manual",
+  "recipe_ref": null,
+  "scope_covered": "dang-nhap-nop-to-khai-web",
+  "scope_excluded": ["ky-bang-usb-token-ct-signing"],
+  "workflow_tested": [
+    { "task": "mo thuedientu.gdt.gov.vn tren Firefox, nop XML", "result": "not-tested", "evidence_id": null }
+  ],
+  "device_needs": [],
+  "verdict": "n/a",
+  "verified_on_host": "NO",
+  "qa_independent": "NO",
+  "blockers": [
+    "ky qua USB token + 'CT Signing'/'eSigner' = blocked tren Linux (nguon cong khai ghi 'khong tuong thich macOS/Linux')"
+  ],
+  "support_label": "web-route",
+  "realistic_status": "works-web",
+  "last_updated": "2026-12-17",
+  "sources": [
+    "docs/roadmap/LEVEL-UP/03-WINE-ACCOUNTING.md §2.1/§4",
+    "catalog/services/thue.thuedientu.json",
+    "web:thuedientu.gdt.gov.vn"
+  ],
+  "notes_vi": "Cong web -> works-web nhu tren Windows cho xem/nop. Buoc KY: USB token (CT Signing/eSigner) blocked tren Linux; ky so TU XA (SmartCA/MySign) = works-web. HTKK lap XML offline -> ky + nop tai day (§4.4)."
+}

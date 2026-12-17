@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "app": "Foxit Reader (bản Windows) — đọc/điền/ký PDF",
+  "app_id": "foxit-reader",
+  "aliases": ["foxit", "foxit reader", "doc pdf", "dien pdf"],
+  "category": "vanphong",
+  "version": "unresolved",
+  "hash_sha256": null,
+  "input_kind": "native",
+  "dotnet_world": "none",
+  "route": "native",
+  "route_source": "tester-manual",
+  "recipe_ref": null,
+  "scope_covered": "doc-dien-ky-pdf-native",
+  "scope_excluded": ["tinh-nang-foxit-rieng-qua-wine", "ky-usb-token-trong-pdf"],
+  "workflow_tested": [
+    { "task": "doc + dien form PDF bang Okular/Firefox/LibreOffice native", "result": "not-tested", "evidence_id": null }
+  ],
+  "device_needs": [],
+  "verdict": "n/a",
+  "verified_on_host": "NO",
+  "qa_independent": "NO",
+  "blockers": ["ky USB-token trong PDF qua Wine = blocked (khong co driver kernel USB)"],
+  "support_label": "works-native",
+  "realistic_status": "works-native",
+  "last_updated": "2026-12-17",
+  "sources": [
+    "docs/roadmap/LEVEL-UP/03-WINE-ACCOUNTING.md §2.1",
+    "web:ban native Linux Foxit cu (~2.4.5, 2022)"
+  ],
+  "notes_vi": "Uu tien NATIVE: Okular/Firefox doc + LibreOffice dien form; ky PDF mem .p12 -> Okular/LibreOffice (§4.3). Ban native Linux cua Foxit da cu -> dung Okular. Chi Wine khi can tinh nang Foxit rieng (khi do wine-partial, chua kiem thu). Ky USB-token trong PDF = blocked."
+}

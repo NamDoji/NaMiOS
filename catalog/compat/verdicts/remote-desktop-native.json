@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "app": "TeamViewer / AnyDesk / RustDesk (có bản Linux chính thức)",
+  "app_id": "remote-desktop-native",
+  "aliases": ["teamviewer", "anydesk", "rustdesk", "dieu khien tu xa"],
+  "category": "vanphong",
+  "version": "n/a",
+  "hash_sha256": null,
+  "input_kind": "native",
+  "dotnet_world": "none",
+  "route": "native",
+  "route_source": "tester-manual",
+  "recipe_ref": null,
+  "scope_covered": "cai-deb-linux-cua-hang",
+  "scope_excluded": ["chay-exe-qua-wine"],
+  "workflow_tested": [
+    { "task": "cai .deb Linux chinh thuc cua hang", "result": "not-tested", "evidence_id": null }
+  ],
+  "device_needs": [],
+  "verdict": "n/a",
+  "verified_on_host": "NO",
+  "qa_independent": "NO",
+  "blockers": [],
+  "support_label": "works-native",
+  "realistic_status": "works-native",
+  "last_updated": "2026-12-17",
+  "sources": [
+    "docs/roadmap/LEVEL-UP/03-WINE-ACCOUNTING.md §2.1"
+  ],
+  "notes_vi": "Co ban Linux chinh thuc -> cai .deb Linux cua hang, DUNG chay .exe qua Wine. Tuyen thay the khuyen nghi cho UltraViewer."
+}

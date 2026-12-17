@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "app": "MISA AMIS Kế toán (bản Web/SaaS)",
+  "app_id": "misa-amis",
+  "aliases": ["misa amis", "amis ke toan", "ke toan online"],
+  "category": "ketoan",
+  "version": "saas",
+  "hash_sha256": null,
+  "input_kind": "web",
+  "dotnet_world": "none",
+  "route": "web",
+  "route_source": "tester-manual",
+  "recipe_ref": null,
+  "scope_covered": "duyet-nhap-lieu-web",
+  "scope_excluded": ["ky-hoa-don-neu-can-plugin-rieng"],
+  "workflow_tested": [
+    { "task": "mo amis.misa.vn tren Firefox, duyet/nhap lieu", "result": "not-tested", "evidence_id": null }
+  ],
+  "device_needs": [],
+  "verdict": "n/a",
+  "verified_on_host": "NO",
+  "qa_independent": "NO",
+  "blockers": [],
+  "support_label": "web-route",
+  "realistic_status": "works-web",
+  "last_updated": "2026-12-17",
+  "sources": [
+    "docs/roadmap/LEVEL-UP/03-WINE-ACCOUNTING.md §2.1",
+    "catalog/services/ketoan.misa-amis.json",
+    "web:amis.misa.vn/amis-ke-toan"
+  ],
+  "notes_vi": "Web SaaS -> chay tren Firefox, KHONG can Wine. Buoc ky hoa don/bao cao co the can plugin trinh duyet rieng cua MISA (chua khao sat chay tren Linux chua) hoac di ky so tu xa (§4). Khong phai viec Wine."
+}

@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "app": "UltraViewer (điều khiển máy tính từ xa)",
+  "app_id": "ultraviewer",
+  "aliases": ["ultraviewer", "dieu khien tu xa", "remote desktop"],
+  "category": "vanphong",
+  "version": "unresolved",
+  "hash_sha256": null,
+  "input_kind": "exe",
+  "dotnet_world": "dotnet-framework",
+  "route": "wine",
+  "route_source": "tester-manual",
+  "recipe_ref": "docs/wine/recipes/generic-installer-template.json",
+  "scope_covered": "mo-gui-prefix-sach",
+  "scope_excluded": ["clipboard", "truyen-file", "dieu-khien-on-dinh"],
+  "workflow_tested": [
+    { "task": "cai + mo UltraViewer qua Wine (prefix sach, --network)", "result": "not-tested", "evidence_id": null }
+  ],
+  "device_needs": [],
+  "verdict": "partial",
+  "verified_on_host": "NO",
+  "qa_independent": "NO",
+  "blockers": [
+    "clipboard/truyen file/dieu khien qua Wine CHUA ro (unknown) — can SEC-004 ngoai le --network"
+  ],
+  "support_label": "wine-partial",
+  "realistic_status": "wine-candidate",
+  "last_updated": "2026-12-17",
+  "sources": [
+    "docs/roadmap/LEVEL-UP/03-WINE-ACCOUNTING.md §2.1"
+  ],
+  "notes_vi": "Uu tien thay the NATIVE: RustDesk/AnyDesk/TeamViewer ban Linux. Neu buoc UltraViewer: generic-installer-template.json + --network (cong bo ngoai le SEC-004). Clipboard/truyen file/dieu khien qua Wine chua ro -> 'wine-candidate' (chua kiem), KHONG hua chay on dinh. CHUA kiem thu tren may that."
+}

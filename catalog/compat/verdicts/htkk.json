@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "app": "HTKK — Hỗ trợ kê khai thuế",
+  "app_id": "htkk",
+  "aliases": ["ho tro ke khai", "khai thue", "to khai thue", "htkk"],
+  "category": "thue",
+  "version": "5.5-5.6.x",
+  "hash_sha256": null,
+  "input_kind": "exe",
+  "dotnet_world": "dotnet-framework",
+  "route": "mono",
+  "route_source": "tester-manual",
+  "recipe_ref": "app-presets/htkk.json",
+  "scope_covered": "lap-xuat-xml-offline",
+  "scope_excluded": ["ky-so", "nop-to-khai"],
+  "workflow_tested": [
+    { "task": "nhap + xuat XML to khai mau (du lieu GIA)", "result": "not-tested", "evidence_id": null }
+  ],
+  "device_needs": [],
+  "verdict": "partial",
+  "verified_on_host": "NO",
+  "qa_independent": "NO",
+  "blockers": ["ky + nop to khai xay ra tren web eTax (thuedientu.gdt.gov.vn), khong thuoc Wine"],
+  "support_label": "wine-partial",
+  "realistic_status": "wine-candidate",
+  "last_updated": "2026-12-17",
+  "sources": [
+    "docs/wine/WINE-COMPAT-MATRIX.md#htkk",
+    "docs/roadmap/LEVEL-UP/03-WINE-ACCOUNTING.md §2.1/§2.2a",
+    "web:gdt.gov.vn/.../hotrokekhai"
+  ],
+  "notes_vi": "WinForms .NET Framework co dien, KHONG can SQL Server va KHONG tu ky so. Thu Mono truoc (re nhat), ha wine+dotnet-framework (dotnet35sp1 -> dotnet48) neu ban moi can. Chi phu lap/xuat XML offline; ky + nop -> ky so tu xa tren eTax (§4). Nguon web neu .NET 3.5 hoac 4.5+ -> recipe thu dotnet35sp1 truoc. CHUA kiem thu tren may that."
+}

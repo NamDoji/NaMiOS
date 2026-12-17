@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "app": "UniKey (gõ tiếng Việt)",
+  "app_id": "unikey",
+  "aliases": ["unikey", "go tieng viet", "bo go"],
+  "category": "vanphong",
+  "version": "n/a",
+  "hash_sha256": null,
+  "input_kind": "native",
+  "dotnet_world": "none",
+  "route": "native",
+  "route_source": "tester-manual",
+  "recipe_ref": null,
+  "scope_covered": "go-tieng-viet-toan-he",
+  "scope_excluded": [],
+  "workflow_tested": [
+    { "task": "go tieng viet toan he qua ibus-bamboo/ibus-unikey", "result": "not-tested", "evidence_id": null }
+  ],
+  "device_needs": [],
+  "verdict": "n/a",
+  "verified_on_host": "NO",
+  "qa_independent": "NO",
+  "blockers": [],
+  "support_label": "works-native",
+  "realistic_status": "works-native",
+  "last_updated": "2026-12-17",
+  "sources": [
+    "docs/roadmap/LEVEL-UP/03-WINE-ACCOUNTING.md §2.1"
+  ],
+  "notes_vi": "KHONG Wine. Dung IME native ibus-bamboo / ibus-unikey toan he. unikey.exe trong Wine chi go duoc trong app cua chinh prefix do -> vo nghia. Khong lien quan hook 0409."
+}

@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "app": "Tiện ích Win32 nhỏ (Notepad++, convert file...)",
+  "app_id": "win32-utility",
+  "aliases": ["notepad++", "tien ich win32", "convert file", "cong cu nho"],
+  "category": "khac",
+  "version": "n/a",
+  "hash_sha256": null,
+  "input_kind": "exe",
+  "dotnet_world": "none",
+  "route": "wine",
+  "route_source": "tester-manual",
+  "recipe_ref": "docs/wine/recipes/generic-installer-template.json",
+  "scope_covered": "chay-tien-ich-prefix-sach",
+  "scope_excluded": ["in", "usb", "database"],
+  "workflow_tested": [
+    { "task": "cai + chay tien ich Win32 thuan trong prefix sach", "result": "not-tested", "evidence_id": null }
+  ],
+  "device_needs": [],
+  "verdict": "partial",
+  "verified_on_host": "NO",
+  "qa_independent": "NO",
+  "blockers": ["chua co qa_independent -> chua len 'wine-good'/'ready'"],
+  "support_label": "wine-partial",
+  "realistic_status": "wine-candidate",
+  "last_updated": "2026-12-17",
+  "sources": [
+    "docs/roadmap/LEVEL-UP/03-WINE-ACCOUNTING.md §2.1/§2.2d"
+  ],
+  "notes_vi": "Win32 thuan, khong in/USB/DB -> ca Wine tot nhat; app nen THU DAU TIEN de xac nhan chuoi capsule. Them phu thuoc TUNG BUOC theo loi that. Chua co QA doc lap -> giu 'partial' (wine-candidate), khong tu len 'ready'. CHUA kiem thu tren may that."
+}

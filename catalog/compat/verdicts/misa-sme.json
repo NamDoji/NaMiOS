@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "app": "MISA SME (phần mềm kế toán cài đặt đầy đủ)",
+  "app_id": "misa-sme",
+  "aliases": ["misa sme", "misa ke toan offline", "misasme"],
+  "category": "ketoan",
+  "version": "unresolved",
+  "hash_sha256": null,
+  "input_kind": "exe",
+  "dotnet_world": "dotnet-framework",
+  "route": "wine+dotnet-framework",
+  "route_source": "tester-manual",
+  "recipe_ref": null,
+  "scope_covered": "xem-gui-du-lieu-gia",
+  "scope_excluded": ["nhap-lieu-thuc", "bao-cao", "ky-nop", "ket-noi-sql-server"],
+  "workflow_tested": [
+    { "task": "mo GUI client .NET voi du lieu GIA (xem rao SQL Server xuat hien o dau)", "result": "not-tested", "evidence_id": null }
+  ],
+  "device_needs": [],
+  "verdict": "blocked",
+  "verified_on_host": "NO",
+  "qa_independent": "NO",
+  "blockers": [
+    "bo cai tu cai Microsoft SQL Server Express (2019/2022, TCP 1433) — SQL Server KHONG co duong Wine hop le (ADR-0015)",
+    "workflow day du (nhap + bao cao + ky nop) can ha tang Windows -> VM Windows (APP-MIS-002)"
+  ],
+  "support_label": "wine-broken",
+  "realistic_status": "blocked",
+  "last_updated": "2026-12-17",
+  "sources": [
+    "docs/wine/WINE-COMPAT-MATRIX.md",
+    "docs/roadmap/LEVEL-UP/03-WINE-ACCOUNTING.md §2.1/§2.2b",
+    "web:helpsme.misa.vn (yeu cau SQL Server Express)"
+  ],
+  "notes_vi": "KHONG ship preset (rao la KIEN TRUC, khong phai thieu winetricks verb). Client .NET CO THE mo duoc qua wine+dotnet-framework de 'xem GUI' voi du lieu GIA, nhung workflow day du blocked vi SQL Server. Can nhac MISA AMIS (ban web) neu phu hop. CHUA kiem thu tren may that."
+}

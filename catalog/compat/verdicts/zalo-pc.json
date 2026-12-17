@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "app": "Zalo PC (bản Windows)",
+  "app_id": "zalo-pc",
+  "aliases": ["zalo", "zalo pc", "chat zalo"],
+  "category": "vanphong",
+  "version": "unresolved",
+  "hash_sha256": null,
+  "input_kind": "exe",
+  "dotnet_world": "none",
+  "route": "blocked",
+  "route_source": "tester-manual",
+  "recipe_ref": null,
+  "scope_covered": "",
+  "scope_excluded": ["chay-ban-windows-qua-wine"],
+  "workflow_tested": [
+    { "task": "cai + chay Zalo PC (Windows) qua Wine", "result": "not-tested", "evidence_id": null }
+  ],
+  "device_needs": [],
+  "verdict": "blocked",
+  "verified_on_host": "NO",
+  "qa_independent": "NO",
+  "blockers": [
+    "Zalo khong co ban Linux chinh thuc (chi Windows/macOS/Web)",
+    "Electron/CEF nang qua Wine khong tin cay",
+    "ban cong dong (zalos Qt6, AppImage) = unverified, KHONG bo vao ISO"
+  ],
+  "support_label": "blocked",
+  "realistic_status": "blocked",
+  "last_updated": "2026-12-17",
+  "sources": [
+    "docs/roadmap/LEVEL-UP/03-WINE-ACCOUNTING.md §2.1",
+    "web:zalo khong co ban Linux chinh thuc"
+  ],
+  "notes_vi": "Ban Windows qua Wine = blocked. Tuyen chinh thuc tren Linux = Zalo Web (chat.zalo.me) — da co .desktop namios-zalo-web. Ban cong dong unverified, tu chiu rui ro, khong bo vao ISO (can ADR nguon-goi)."
+}

@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "app": "iTaxViewer (xem tờ khai XML)",
+  "app_id": "itaxviewer",
+  "aliases": ["itaxviewer", "xem to khai", "doc xml to khai"],
+  "category": "thue",
+  "version": "ban moi (WebView2)",
+  "hash_sha256": null,
+  "input_kind": "exe",
+  "dotnet_world": "none",
+  "route": "blocked",
+  "route_source": "tester-manual",
+  "recipe_ref": null,
+  "scope_covered": "",
+  "scope_excluded": ["chay-ban-moi-qua-wine"],
+  "workflow_tested": [
+    { "task": "mo iTaxViewer ban moi qua Wine", "result": "not-tested", "evidence_id": null }
+  ],
+  "device_needs": [],
+  "verdict": "blocked",
+  "verified_on_host": "NO",
+  "qa_independent": "NO",
+  "blockers": [
+    "ban moi nhung WebView2 (Edge nhung) — chi co tren Windows, Wine khong gia lap dang tin"
+  ],
+  "support_label": "blocked",
+  "realistic_status": "blocked",
+  "last_updated": "2026-12-17",
+  "sources": [
+    "docs/roadmap/LEVEL-UP/03-WINE-ACCOUNTING.md §2.1"
+  ],
+  "notes_vi": "Ban moi (Java + WebView2) blocked — khong thu Wine. Ban Java thuan cu: thu 'java -jar' NATIVE tren OpenJDK, KHONG Wine. Khong ship preset (rao kien truc). CHUA kiem thu tren may that."
+}

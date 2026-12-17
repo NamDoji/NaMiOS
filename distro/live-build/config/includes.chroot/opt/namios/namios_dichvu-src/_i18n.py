@@ -79,7 +79,7 @@ _VI: dict[str, str] = {
     "dichvu.ui.status.works_native": "Chạy trực tiếp (có sẵn)",
     "dichvu.ui.status.wine_candidate": "Có thể chạy qua Wine (chưa kiểm)",
     "dichvu.ui.status.blocked": "Bị chặn",
-    "dichvu.ui.kyso.banner_title": "Trung tâm Ký số — gợi ý thứ tự nên thử (tin cậy nhất trước)",
+    "dichvu.ui.kyso.banner_title": "Trung tâm Ký số — Bạn ký số bằng cách nào? (gợi ý thứ tự nên thử, tin cậy nhất trước)",
     "dichvu.ui.kyso.banner_body": (
         "1) Ký số TỪ XA (SmartCA/MySign) — web, không cần Wine, khuyến nghị thử trước. "
         "2) Ký PDF bằng chứng thư mềm .p12 qua Okular/LibreOffice — có sẵn, chạy trực tiếp "
@@ -164,7 +164,7 @@ _EN: dict[str, str] = {
     "dichvu.ui.status.works_native": "Works natively (built in)",
     "dichvu.ui.status.wine_candidate": "Wine candidate (untested)",
     "dichvu.ui.status.blocked": "Blocked",
-    "dichvu.ui.kyso.banner_title": "Digital Signing Center — the most reliable order to try",
+    "dichvu.ui.kyso.banner_title": "Digital Signing Center — How do you sign? (suggested order to try, most reliable first)",
     "dichvu.ui.kyso.banner_body": (
         "1) Remote signing (SmartCA/MySign) — web, no Wine, recommended to try first. "
         "2) Sign a PDF with a soft .p12 certificate via Okular/LibreOffice — already built in, "

@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0",
+  "app": "Phần mềm kế toán .NET + SQL Server (Fast/Bravo/AccNet/Effect/SAS INNOVA)",
+  "app_id": "fast-accounting",
+  "aliases": ["fast accounting", "bravo", "accnet", "effect", "sas innova", "ke toan desktop"],
+  "category": "ketoan",
+  "version": "unresolved",
+  "hash_sha256": null,
+  "input_kind": "exe",
+  "dotnet_world": "dotnet-framework",
+  "route": "wine+dotnet-framework",
+  "route_source": "tester-manual",
+  "recipe_ref": "docs/wine/recipes/dotnet-app-template.json",
+  "scope_covered": "xem-gui-du-lieu-gia",
+  "scope_excluded": ["ket-noi-sql-server", "in-hoa-don", "ky-usb-token"],
+  "workflow_tested": [
+    { "task": "mo GUI client .NET voi du lieu GIA (chung vendor .NET WinForms)", "result": "not-tested", "evidence_id": null }
+  ],
+  "device_needs": [],
+  "verdict": "blocked",
+  "verified_on_host": "NO",
+  "qa_independent": "NO",
+  "blockers": [
+    "thuong can SQL Server (giong MISA SME) — khong co duong Wine hop le",
+    "CHUA khao sat per-vendor -> khong noi ten ban/phien ban cu the"
+  ],
+  "support_label": "wine-broken",
+  "realistic_status": "blocked",
+  "last_updated": "2026-12-17",
+  "sources": [
+    "docs/wine/WINE-COMPAT-MATRIX.md",
+    "docs/roadmap/LEVEL-UP/03-WINE-ACCOUNTING.md §2.1/§2.2c"
+  ],
+  "notes_vi": "Entry CHUNG cho nhom .NET Framework WinForms + SQL Server. GUI co the mo duoc (wine-partial) voi du lieu GIA, nhung workflow day du blocked boi SQL Server — giong MISA SME. CHUA khao sat tung vendor; khong khang dinh ten/phien ban. CHUA kiem thu tren may that."
+}
