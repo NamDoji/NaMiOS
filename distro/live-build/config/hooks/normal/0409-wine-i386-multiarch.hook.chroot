@@ -1,0 +1,152 @@
+#!/bin/bash
+# NaMiOS — Bật multiarch i386 + cài RUNTIME Wine 32-bit vào ISO (vùng T6 Wine).
+#
+# VÌ SAO HOOK NÀY TỒN TẠI — NGUYÊN NHÂN GỐC (chứng minh bằng log boot-test THẬT
+# trong báo cáo tester; Nhóm 3 Wine hỏng 100%):
+#   ISO cài `wine` 64-bit (qua package-lists/0660-dotnet-compat.list.chroot)
+#   NHƯNG runtime Wine 32-bit BỊ THIẾU, vì build dùng `--no-install-recommends`
+#   nên `wine32:i386` (và các thư viện WoW64 i386) KHÔNG bao giờ được kéo về.
+#   Các dòng log quyết định (keepass.log / ilspy.log / wineboot.log):
+#     "it looks like wine32 is missing, you should install it. multiarch needs
+#      to be enabled first. as root: dpkg --add-architecture i386 &&
+#      apt-get update && apt-get install wine32:i386"
+#     wine: failed to open L"C:\windows\syswow64\rundll32.exe": c0000135
+#   HỆ QUẢ: khởi tạo prefix hỏng trên 100% file .exe (BUG-01 "Tạo prefix thất
+#   bại — thiếu system.reg/drive_c/windows"); mọi (sub)installer 32-bit sập
+#   (Adobe 32-bit, Inno/Squirrel/NDP58e2 → WINE-01/02/03); và Wine-Mono KHÔNG
+#   cài được (log "install_wine_mono mono runtime not found" rồi appwiz
+#   install_mono) vì MSI 32-bit không chạy nổi khi THIẾU syswow64.
+#
+# HOOK NÀY LÀM GÌ (cộng thêm, fail-safe, ĐÚNG như chẩn đoán của chính Wine):
+#   1) dpkg --add-architecture i386   (bật kiến trúc phụ i386)
+#   2) apt-get update                 (lấy danh mục gói i386)
+#   3) apt-get install -y --no-install-recommends <runtime Wine 32-bit>
+#      — thử lần lượt một danh sách ỨNG VIÊN ngắn, THÀNH CÔNG ở gói ĐẦU TIÊN
+#        cài được (Wine tự prescribe `wine32:i386` trong log):
+#          (a) wine32:i386   (đúng tên Wine prescribe)
+#          (b) libwine:i386  (dự phòng — gói thư viện runtime i386 của Debian)
+#      Vì tên gói CHÍNH XÁC trên Debian 13 trixie KHÔNG xác minh được từ host
+#      phát triển này, ta thử THEO THỨ TỰ + dừng ở gói đầu tiên `apt-get
+#      install` trả 0 và `dpkg` xác nhận đã cài. KHÔNG đoán bừa tên lạ theo
+#      kiểu có thể kéo nhầm gói / làm vỡ build.
+#
+# QUAN HỆ VỚI 0661-wine-mono-bundle.hook.chroot (ĐIỀU KIỆN TIÊN QUYẾT):
+#   Bộ cài Wine-Mono offline mà 0661 đặt ở /usr/share/wine/mono LÀ một MSI
+#   32-bit (wine-mono-<ver>-x86.msi) — nó CHỈ cài được vào prefix khi runtime
+#   Wine 32-bit (syswow64) ĐÃ hiện diện. Hook này mang số 0409 (< 0661) nên
+#   chạy TRƯỚC, bảo đảm điều kiện tiên quyết đó. KHÔNG có fix này thì
+#   "mono runtime not found" vẫn tái diễn DÙ MSI đã được bó sẵn.
+#
+# FAIL-SAFE (bắt buộc — TUYỆT ĐỐI KHÔNG làm vỡ `lb build`; mô phỏng hook 0661):
+#   - KHÔNG `set -e`. Mọi bước bọc trong hàm `main`; cuối file LUÔN `exit 0`.
+#   - add-architecture / update / install lỗi (offline, tên gói sai, mirror
+#     thiếu i386) → LOG rõ rồi BỎ QUA, build đi tiếp.
+#   - Nếu KHÔNG ứng viên nào cài được → LOG CẢNH BÁO TO (để operator build host
+#     nhìn thấy) rồi `exit 0`. Khi đó Wine 32-bit vẫn thiếu, app .NET/32-bit
+#     vẫn hỏng như cũ — hook này CHỈ sửa được khi chạy trên host có mạng +
+#     mirror i386 đúng; nó KHÔNG bịa "đã cài".
+#   - Idempotent: i386 đã bật + runtime 32-bit đã có → BỎ QUA, không cài lại.
+#
+# AN TOÀN: argv tĩnh, KHÔNG curl|bash/eval. Chỉ gọi dpkg/apt-get với tham số cố
+# định; danh sách tên gói ứng viên là HẰNG trong script (không nhận từ ngoài).
+#
+# verified_on_host: NO — chưa chạy trên build host Debian 13 trixie thật; chưa
+# boot Wine để xác nhận syswow64/rundll32 hết lỗi c0000135. PHẢI kiểm trên host:
+#   (a) `dpkg --print-foreign-architectures` có i386;
+#   (b) runtime 32-bit đã cài (`dpkg -l | grep -iE 'wine32|libwine'`);
+#   (c) `wineboot --init` dựng đủ system.reg + drive_c/windows (+ syswow64);
+#   (d) app .NET trong capsule tự nạp Wine-Mono offline (hook 0661) + chạy việc
+#       thật. "Cài được wine32" KHÔNG chứng minh app .NET/Windows chạy đúng.
+
+set -u
+
+LOGTAG="namios-hook 0409"
+log() { printf '%s: %s\n' "$LOGTAG" "$*"; }
+
+# Danh sách ỨNG VIÊN runtime Wine 32-bit, thử theo thứ tự. wine32:i386 là tên
+# Wine tự prescribe trong log boot-test; libwine:i386 là gói thư viện runtime
+# i386 dự phòng của Debian. KHÔNG thêm tên lạ để tránh kéo nhầm gói.
+WINE32_CANDIDATES="wine32:i386 libwine:i386"
+
+export DEBIAN_FRONTEND=noninteractive
+
+# Mọi việc nằm trong hàm; dù lỗi gì, cuối file vẫn exit 0 (fail-safe tuyệt đối).
+main() {
+  # -- B0: cần có apt-get/dpkg (chroot Debian luôn có) -----------------------
+  if ! command -v apt-get >/dev/null 2>&1 || ! command -v dpkg >/dev/null 2>&1; then
+    log "BỎ QUA — không thấy apt-get/dpkg trong chroot (không phải môi trường Debian?). (verified_on_host: NO)"
+    return 0
+  fi
+
+  # -- B0.1: không có wine thì chưa cần runtime 32-bit cho wine --------------
+  # (gói wine do 0660-dotnet-compat.list.chroot cài; nếu thiếu, bật multiarch
+  #  ở đây là thừa — tránh thay đổi hệ thống không cần thiết.)
+  if ! command -v wine >/dev/null 2>&1 && ! command -v wine64 >/dev/null 2>&1; then
+    log "BỎ QUA — không thấy 'wine' trong chroot (nguồn gói: 0660-dotnet-compat.list.chroot). Không có wine thì chưa cần runtime 32-bit. (verified_on_host: NO)"
+    return 0
+  fi
+
+  # -- B1: bật multiarch i386 (idempotent) -----------------------------------
+  if dpkg --print-foreign-architectures 2>/dev/null | grep -qx i386; then
+    log "i386 ĐÃ bật từ trước (idempotent) — không bật lại."
+  elif dpkg --add-architecture i386 2>/dev/null; then
+    log "ĐÃ bật kiến trúc phụ i386 (dpkg --add-architecture i386)."
+  else
+    log "CẢNH BÁO — 'dpkg --add-architecture i386' thất bại. KHÔNG abort build; runtime 32-bit có thể không cài được bên dưới. (verified_on_host: NO)"
+    # Vẫn thử tiếp: trên một số host i386 có thể đã bật sẵn từ trước.
+  fi
+
+  # -- B1.1: nếu runtime 32-bit đã có sẵn thì thôi (idempotent) --------------
+  local c
+  for c in $WINE32_CANDIDATES; do
+    if dpkg-query -W -f='${Status}\n' "$c" 2>/dev/null | grep -q 'install ok installed'; then
+      log "Runtime Wine 32-bit ĐÃ được cài từ trước qua '$c' (idempotent) — không cài lại."
+      return 0
+    fi
+  done
+
+  # -- B2: cập nhật danh mục gói (gồm i386) ----------------------------------
+  if apt-get update >/dev/null 2>&1; then
+    log "apt-get update xong (đã lấy danh mục gói i386)."
+  else
+    log "CẢNH BÁO — apt-get update thất bại (offline?/mirror lỗi). Vẫn THỬ cài từ cache; nếu không có thì sẽ bỏ qua an toàn. (verified_on_host: NO)"
+  fi
+
+  # -- B3: thử cài lần lượt ỨNG VIÊN, dừng ở gói đầu tiên cài được -----------
+  local cand installed=""
+  for cand in $WINE32_CANDIDATES; do
+    log "Thử cài runtime 32-bit: '$cand' (apt-get install -y --no-install-recommends)…"
+    if apt-get install -y --no-install-recommends "$cand" >/dev/null 2>&1; then
+      # Xác nhận THẬT đã cài (apt có thể trả 0 cả khi không đổi gì) — soi dpkg.
+      if dpkg-query -W -f='${Status}\n' "$cand" 2>/dev/null | grep -q 'install ok installed'; then
+        installed="$cand"
+        log "THÀNH CÔNG — ĐÃ cài runtime Wine 32-bit qua gói '$cand'. Đây là điều kiện tiên quyết để prefix có syswow64 (hết c0000135) + để MSI Wine-Mono (hook 0661) cài được. (verified_on_host: NO)"
+        break
+      fi
+      log "'$cand': apt-get trả 0 nhưng dpkg KHÔNG thấy đã cài — thử ứng viên kế tiếp."
+    else
+      log "'$cand' KHÔNG cài được (tên khác trên trixie / thiếu trong mirror / offline) — thử ứng viên kế tiếp."
+    fi
+  done
+
+  # -- B4: không ứng viên nào cài được → CẢNH BÁO TO, KHÔNG abort build ------
+  if [ -z "$installed" ]; then
+    log "========================================================================"
+    log "CẢNH BÁO LỚN (operator build host ĐỌC KỸ): KHÔNG cài được runtime Wine"
+    log "32-bit từ bất kỳ ứng viên nào ($WINE32_CANDIDATES)."
+    log "HỆ QUẢ: ISO vẫn THIẾU Wine 32-bit → app .NET/32-bit lỗi c0000135"
+    log "(syswow64/rundll32), tạo prefix hỏng, Wine-Mono không cài được — y hệt"
+    log "lỗi boot-test đã báo. CÁCH SỬA trên build host có mạng + mirror i386:"
+    log "  dpkg --add-architecture i386 && apt-get update \\"
+    log "    && apt-get install -y --no-install-recommends wine32:i386"
+    log "Nếu tên gói trên trixie khác: apt-cache search wine32 ; apt-cache show"
+    log "libwine:i386 — rồi thêm TÊN ĐÚNG vào biến WINE32_CANDIDATES của hook."
+    log "KHÔNG abort build (fail-safe): ISO vẫn dựng, nhưng Nhóm 3 Wine chưa khỏi."
+    log "========================================================================"
+  fi
+
+  return 0
+}
+
+main
+exit 0

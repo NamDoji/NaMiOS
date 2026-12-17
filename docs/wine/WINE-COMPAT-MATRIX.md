@@ -81,6 +81,32 @@
   THẾ: **GIMP/Krita/Inkscape** (native) hoặc **Photopea** (web). **Mọi dòng
   vẫn `verified_on_host: NO`, KHÔNG verdict nào thành `ready`; "bó được
   Wine-Mono" KHÔNG đồng nghĩa app .NET chạy được.**
+- **Mở rộng 2026-12-17 (đợt SỬA NGUYÊN NHÂN GỐC Wine 32-bit — T6 Wine):**
+  boot-test thật (tester report) cho thấy **Nhóm 3 Wine hỏng 100%** KHÔNG phải
+  vì thiếu Wine-Mono, mà vì ảnh **THIẾU RUNTIME WINE 32-BIT**: ISO cài `wine`
+  64-bit nhưng `--no-install-recommends` khiến `wine32:i386` (+ thư viện WoW64
+  i386) KHÔNG được kéo về → log `wine32 is missing` +
+  `C:\windows\syswow64\rundll32.exe: c0000135` → **BUG-01** tạo prefix hỏng
+  100% `.exe`, **WINE-01/02/03** mọi (sub)installer 32-bit sập (Adobe 32-bit,
+  Inno/Squirrel/NDP58e2), và Wine-Mono (hook 0661) KHÔNG cài nổi
+  (*"mono runtime not found"*) vì MSI 32-bit không chạy được khi thiếu
+  syswow64. Hai thay đổi (cộng thêm, fail-safe):
+  1. **Hook build mới `0409-wine-i386-multiarch.hook.chroot`** — `dpkg
+     --add-architecture i386` + `apt-get update` + `apt-get install -y
+     --no-install-recommends` thử lần lượt `wine32:i386` → `libwine:i386`,
+     thành công ở gói ĐẦU TIÊN cài được; không gói nào được → CẢNH BÁO TO cho
+     operator build host, KHÔNG abort `lb build`. Đây là **ĐIỀU KIỆN TIÊN
+     QUYẾT** cho cả bước khởi tạo prefix lẫn MSI Wine-Mono 32-bit của hook 0661
+     (0409 < 0661 nên chạy trước).
+  2. **Làm rõ giới hạn .NET Core/5–8 (ví dụ ILSpy)** — Wine-Mono CHỈ thay
+     *.NET Framework*; **KHÔNG** cung cấp *.NET Core/5–8*. ILSpy (log
+     *"App host version 6.0.24"*, *"You must install .NET to run this
+     application"*, kiến trúc x64) cần **.NET Desktop Runtime (Windows) của
+     Microsoft** cài vào prefix, HOẶC chạy **native `dotnet`** trên Linux —
+     KHÔNG phải việc của Mono. Ghi rõ đây là **GIỚI HẠN**, KHÔNG nói "Mono chạy
+     được Core". (Xem dòng cập nhật ở §3.1 + §3.4.)
+  **Mọi dòng vẫn `verified_on_host: NO`, KHÔNG verdict nào thành `ready`.
+  "Cài được wine32" KHÔNG đồng nghĩa app .NET/Windows chạy đúng.**
 - **Phạm vi:** lớp thân thiện U13-10 ("Chạy phần mềm Windows",
   `usr/local/bin/namios-windows-app`) — tài liệu này là phần CÒN THIẾU mà
   `ADR-0015`/`COMPAT-ROUTING.md`/`WINE-CAPSULE.md` CHƯA có: một ma trận **cụ
@@ -201,7 +227,8 @@ chứng**.
 | **Notepad++ + tiện ích Win32 nhỏ** (không in/USB/DB) | `wine-good` | Đúng kiểu app Wine chạy tốt nhất; đã có template `docs/compat/recipes/notepadplusplus-template.json` (`untested`). Dùng để **thử đầu tiên** xác nhận chuỗi capsule hoạt động. | **wine** (capsule) |
 | **Phần mềm sáng tạo nặng** (Photoshop/CorelDraw bản Windows) | `wine-partial` → `wine-broken` | Vài bản CŨ (ví dụ Photoshop CS6) có báo cáo cộng đồng chạy một phần; Creative Cloud hiện đại `blocked` (installer/DRM). NaMiOS có GIMP/Krita/Inkscape native. | **native** (GIMP/Krita); Wine = chưa kiểm chứng, không khuyến nghị |
 | **Adobe Creative Cloud 2021** — Illustrator / InDesign / Photoshop CC 2021 (`.exe`) | `blocked` — **Known Limitation** | **Boot-test host (TC-11):** chính bước TẠO PREFIX của capsule còn báo lỗi với các bộ cài này. Adobe CC hiện đại gắn chặt installer Creative Cloud + DRM/activation online + đồ hoạ nặng → **rất khó/không hỗ trợ trên Wine** (giới hạn toàn cầu của Wine, không riêng NaMiOS). ĐỪNG tốn công cố cho nghiệp vụ thật. | **native**: GIMP (ảnh bitmap thay Photoshop), Krita (vẽ số), Inkscape (vector thay Illustrator), Scribus (dàn trang thay InDesign); hoặc **web**: Photopea (`photopea.com`, giao diện kiểu Photoshop, mở file `.psd`). Wine = KHÔNG khuyến nghị. |
-| **App .NET Framework WinForms/console** (ví dụ KeePass 2.62; HTKK phần lập tờ khai) | `wine-partial` (có thể lên `wine-good`) — **cần Wine-Mono, ĐÃ bó offline, chờ kiểm chứng host** | **Boot-test host (BUG-03/TC-12, WINE-01):** trước đây báo *"Wine Mono is not installed"* vì ảnh thiếu Wine-Mono. Nay hook `0661-wine-mono-bundle` bó sẵn bộ cài Wine-Mono offline (`/usr/share/wine/mono`) → Wine tự nạp khi app .NET chạy lần đầu, KHÔNG cần mạng (kể cả trong sandbox). **Mono KHÔNG tương đương 100% .NET Framework** (thiếu WPF + vài API) → "có Mono" CHƯA chứng minh app chạy đúng. | **wine** (capsule) — mono-first; nếu báo thiếu .NET: `prepare-dotnet <app-id> --mono` (offline) → chỉ `--framework dotnet48` khi Mono không đủ. `verified_on_host: NO`. |
+| **Postman / Slack / Skype** (bộ cài `.exe` Windows — Electron/Squirrel) | `blocked` — **Known Limitation** | Bộ cài kiểu Squirrel/Electron (cùng họ NDP58e2/Squirrel gặp ở **WINE-02/03**) nặng, hay cần WoW64 32-bit + tự-cập-nhật online → trên Wine thường vỡ ngay bước cài/tự-cập-nhật (installer phức tạp, WoW64 còn thực nghiệm). KHÔNG đáng ép cho nghiệp vụ thật. | **native/web**: Postman → bản Linux native hoặc web `go.postman.co`; Slack → web `app.slack.com` hoặc client Linux; Skype → web `web.skype.com`. Wine = KHÔNG khuyến nghị. |
+| **App .NET Framework WinForms/console** (ví dụ KeePass 2.62; HTKK phần lập tờ khai) | `wine-partial` (có thể lên `wine-good`) — **cần runtime Wine 32-bit + Wine-Mono (cả hai nay đã bó), chờ kiểm chứng host** | **Boot-test host (BUG-03/TC-12, WINE-01 + BUG-01):** ban đầu tưởng chỉ thiếu Wine-Mono (*"Wine Mono is not installed"*), nhưng log cho thấy **NGUYÊN NHÂN GỐC là thiếu runtime Wine 32-bit** (`wine32 is missing` / `syswow64\rundll32.exe: c0000135`) → prefix hỏng + MSI Mono 32-bit không cài nổi. Nay hook **`0409-wine-i386-multiarch`** cài `wine32:i386` (điều kiện tiên quyết) + hook **`0661-wine-mono-bundle`** bó Wine-Mono offline (`/usr/share/wine/mono`) → Wine tự nạp khi app .NET chạy lần đầu, KHÔNG cần mạng (kể cả trong sandbox). KeePass 2.62 khai `supportedRuntime v4.0 / v2.0.50727` = **.NET Framework** → KỲ VỌNG chạy qua Wine-Mono **khi đã đủ runtime 32-bit + Mono**. **Mono KHÔNG tương đương 100% .NET Framework** (thiếu WPF + vài API) → "có Mono" CHƯA chứng minh app chạy đúng. | **wine** (capsule) — mono-first; nếu báo thiếu .NET: `prepare-dotnet <app-id> --mono` (offline) → chỉ `--framework dotnet48` khi Mono không đủ. `verified_on_host: NO`. |
 | **Game launcher/Store** (Steam, Epic, GOG `.exe`) | `works-native` → `wine-partial` | **Steam có bản Linux native** — cài bản Linux, đừng chạy Steam Windows qua Wine. (Bản thân game trong Steam là chuyện khác — xem §3.2.) | **native Steam Linux** cho launcher |
 
 ### 3.2 Game / app DirectX — tuyến DXVK/vkd3d (DirectX → Vulkan)
@@ -281,7 +308,7 @@ nên **"luôn đáp ứng được yêu cầu"** — tức tự chuẩn bị run
 
 | Loại app .NET | Mono (Wine-Mono) đủ? | Kỳ vọng | Hành động |
 | --- | --- | --- | --- |
-| **.NET hiện đại (Core/5–8)** — có `*.runtimeconfig.json`/`*.deps.json` | KHÔNG đi đường Wine — chạy **native** qua `dotnet` | `works-native` (nếu không gọi API Windows) | Tuyến `dotnet-native`, **không Wine**. Không dùng prepare-dotnet. |
+| **.NET hiện đại (Core/5–8)** — có `*.runtimeconfig.json`/`*.deps.json` (ví dụ **ILSpy**: log *"App host version 6.0.24"*, *"You must install .NET to run this application"*, kiến trúc x64) | **KHÔNG** — Wine-Mono CHỈ thay .NET Framework, **không cung cấp .NET Core/5–8** | `works-native` qua `dotnet` (nếu không gọi API Windows); nếu CHỈ có Mono trong Wine → `wine-broken` | Tuyến `dotnet-native`, **không Wine**: chạy bằng `dotnet` trên Linux. KHÔNG dùng `prepare-dotnet --mono` (Mono vô dụng với Core). Nếu buộc chạy `.exe` Windows trong prefix: phải cài **.NET Desktop Runtime (Windows) của Microsoft** vào prefix (nặng, theo-app) — KHÔNG phải Mono. Đây là **GIỚI HẠN ghi rõ**, không bịa "Mono chạy được Core". |
 | **.NET Framework WinForms/console, không DB/in/USB** | **Nhiều khả năng ĐỦ** với Wine-Mono | `wine-partial` → có thể `wine-good` | Thử chạy trên Wine-Mono trước; chỉ `prepare-dotnet --framework dotnetXX` nếu app báo thiếu .NET. |
 | **.NET Framework dùng WPF** | **KHÔNG** (Mono không làm WPF) | `wine-broken` trên Mono → `wine-partial` trên Wine+.NET thật | Bỏ qua Mono; `prepare-dotnet --framework dotnet48` — vẫn không chắc đủ. |
 | **.NET Framework cần P/Invoke Win32 sâu / COM đặc thù** | Thường **KHÔNG** | `wine-partial` | Thử Mono; nếu lỗi assembly/P-Invoke → `dotnet48`/`dotnet40` theo đúng version app cần. |

@@ -755,6 +755,16 @@ install_mono_into_prefix() {
     _py_state_record_winetricks "$STATE_FILE" "wine-mono" "ok" "$(iso_now)"
   else
     log_err ".NET(mono): sau khi thử cài, prefix VẪN chưa thấy Wine-Mono (drive_c/windows/mono). Nhiều khả năng thiếu bộ cài offline + không có mạng, hoặc bước cài lỗi — xem $CAPSULE_DIR/wineboot.log."
+    # ĐIỀU KIỆN TIÊN QUYẾT HAY BỊ QUÊN: bộ cài Wine-Mono là MSI 32-bit, CHỈ cài
+    # được khi RUNTIME Wine 32-bit (syswow64) đã có. Nếu ISO build thiếu
+    # wine32:i386 (do --no-install-recommends), log sẽ có "it looks like wine32
+    # is missing" / "C:\windows\syswow64\rundll32.exe: c0000135" và Mono KHÔNG
+    # bao giờ cài nổi dù MSI đã bó sẵn. Hook build 0409-wine-i386-multiarch.hook
+    # .chroot bật i386 + cài runtime 32-bit để khắc phục — kiểm trên máy:
+    # `dpkg -l | grep -iE 'wine32|libwine'` và soi wineboot.log có c0000135 không.
+    if grep -qiE 'wine32 is missing|syswow64.*c0000135|c0000135' "$CAPSULE_DIR/wineboot.log" 2>/dev/null; then
+      log_err ".NET(mono): wineboot.log có dấu hiệu THIẾU RUNTIME WINE 32-BIT (wine32/syswow64, mã c0000135) — đây là nguyên nhân gốc khiến MSI Wine-Mono 32-bit KHÔNG cài được. Cần ISO có wine32:i386 (hook build 0409-wine-i386-multiarch); không có nó thì bó Mono offline vẫn vô dụng."
+    fi
     _py_state_record_winetricks "$STATE_FILE" "wine-mono" "failed" "$(iso_now)"
   fi
 }
