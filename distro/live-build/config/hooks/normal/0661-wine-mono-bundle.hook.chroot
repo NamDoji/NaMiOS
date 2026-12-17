@@ -59,12 +59,26 @@ fi
 # -- B2: derive "wine-mono-<ver>-x86.msi" từ appwiz.cpl của wine đã cài -------
 # Trích chuỗi hằng đã nhúng; thử strings trước (gọn), rớt về grep -a (luôn có).
 extract_from_file() {
-  local f="$1" hit=""
+  local f="$1" hit="" enc
   [ -f "$f" ] || return 0
+  # Wine NHÚNG tên file Wine-Mono vào appwiz.cpl dưới dạng WIDE string
+  # (UTF-16LE: L"wine-mono-" MONO_VERSION "-x86.msi") → `strings`/`grep` kiểu
+  # ASCII mặc định KHÔNG khớp vì mỗi ký tự kèm 1 byte \0. ĐÂY là lý do build
+  # iso-20261217 bỏ qua hook này ("không trích được tên file"). Thử nhiều
+  # encoding của strings (s=ASCII, l=16-bit LE, b=16-bit BE), rồi rớt về cách
+  # CHẮC NHẤT.
   if command -v strings >/dev/null 2>&1; then
-    hit="$(strings -- "$f" 2>/dev/null | grep -oE 'wine-mono-[0-9]+(\.[0-9]+)+-x86\.msi' | head -n1)"
+    for enc in s l b; do
+      hit="$(strings -e "$enc" -- "$f" 2>/dev/null | grep -oE 'wine-mono-[0-9]+(\.[0-9]+)+-x86\.msi' | head -n1)"
+      [ -n "$hit" ] && break
+    done
   fi
-  [ -z "$hit" ] && hit="$(grep -aoE 'wine-mono-[0-9]+(\.[0-9]+)+-x86\.msi' -- "$f" 2>/dev/null | head -n1)"
+  # Rớt-cuối (độc lập 'strings -e', phòng bản busybox thiếu): xoá MỌI NUL byte
+  # → UTF-16LE 'w\0i\0n\0e...' gộp thành 'wine...' liền mạch → grep ASCII khớp.
+  # Cũng bắt luôn trường hợp chuỗi ASCII thường.
+  if [ -z "$hit" ]; then
+    hit="$(tr -d '\000' < "$f" 2>/dev/null | grep -aoE 'wine-mono-[0-9]+(\.[0-9]+)+-x86\.msi' | head -n1)"
+  fi
   [ -n "$hit" ] && printf '%s' "$hit"
 }
 
