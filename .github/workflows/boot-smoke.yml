@@ -1,0 +1,129 @@
+name: boot-smoke
+
+# Pha 1 cua docs/roadmap/LEVEL-UP/02-QEMU-CI-BOOTTEST.md.
+#
+# Boot ISO NaMiOS HEADLESS trong QEMU (UEFI/OVMF, KVM-else-TCG) va ASSERT PASS/FAIL
+# that su (QMP screendump + phan tich anh) thay cho kieu "bom phim mu + chup base64
+# cho NGUOI xem" cua iso-shoot.yml. Muc tieu: GIET lop false-green 06/11 ("ca 25
+# frame y het = van o boot menu" nhung CI van XANH).
+#
+# KHONG doi ISO, KHONG sua workflow khac. Gan sau build-release QUA workflow_run
+# (khong chen step vao build-release.yml — dung STRICT cua lead). Vi build-release
+# PHAT HANH ISO len GitHub Release (tag iso-YYYYMMDD) chu khong phai Actions artifact,
+# job nay TAI cac .part tu Release roi GHEP (nhu release-helpers/ghep-iso.sh). Doi lai:
+# co re-download ~2.9GB tu Release (KHAC quota Actions artifact — dung thu da chan
+# ca upload 06/11), nhung KHONG dung quota artifact chut nao. Tai lieu goc khuyen
+# chay cung job build de tranh tai lai; o day ta decouple de ton trong STRICT.
+#
+# GIOI HAN TRUNG THUC (muc 6 tai lieu): KVM tang toc CPU KHONG tang toc GPU => desktop
+# render software-raster, "dep" chi la CHI BAO. Pha 1 chi co Tang C (anh) => chac chan
+# giet 2 lop false-green (man den suot / man khong doi = ket menu) nhung KHONG chung
+# minh desktop ve xong. Wine/.NET/Calamares-cai-dia/Secure-Boot van can host that.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag chua ISO (.part). De trong = tu lay release iso-* moi nhat."
+        required: false
+        default: ""
+      ready_timeout:
+        description: "Giay cho desktop-ready truoc khi FAIL (de trong = tu chon theo KVM/TCG)."
+        required: false
+        default: ""
+      hard_timeout:
+        description: "Giay gioi han cung giet QEMU (de trong = tu chon theo KVM/TCG)."
+        required: false
+        default: ""
+  # Gan SAU build-release — trigger them vao FILE NAY (khong dong cham build-release.yml).
+  workflow_run:
+    workflows: ["build-release"]
+    types: [completed]
+
+permissions:
+  contents: read      # du cho gh release download tren repo private
+
+jobs:
+  boot-smoke:
+    runs-on: ubuntu-latest        # x64 => co /dev/kvm (GH expose tu 2024-04); ARM/macOS KHONG co
+    timeout-minutes: 90
+    # Khi do workflow_run kich: chi chay neu build-release THANH CONG.
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Reclaim disk (cho ISO ~2.9GB + ban ghep ~2.9GB)
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android \
+            /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}" || true
+          df -h /
+
+      - name: Enable KVM (expose /dev/kvm cho runner-user) + cai QEMU/OVMF/ImageMagick
+        run: |
+          # udev rule chuan cua he sinh thai android-emulator-runner: cho runner-user
+          # vao /dev/kvm. Neu host KHONG expose /dev/kvm thi buoc nay vo hai, va
+          # ci-boot-smoke.sh tu tut TCG (accel=kvm:tcg) — job khong gay, chi cham.
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends \
+            qemu-system-x86 qemu-utils ovmf imagemagick python3
+          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then echo "KVM: co (boot nhanh)"; else echo "KVM: khong (se tu tut TCG)"; fi
+          ls -l /usr/share/OVMF/ || true
+
+      - name: Xac dinh release tag chua ISO
+        id: findtag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ github.event.inputs.release_tag }}"
+          if [ -z "$TAG" ]; then
+            # Lay release iso-* moi nhat (build-release tao tag "iso-YYYYMMDD").
+            TAG="$(gh release list --limit 50 --json tagName,createdAt \
+                    -q 'map(select(.tagName|startswith("iso-"))) | sort_by(.createdAt) | reverse | .[0].tagName' \
+                  2>/dev/null || true)"
+          fi
+          if [ -z "$TAG" ] || [ "$TAG" = "null" ]; then
+            echo "KHONG tim thay release iso-* nao de boot-test. Chay build-release truoc, hoac truyen release_tag."
+            exit 1
+          fi
+          echo "Dung release tag: $TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Boot-smoke (QEMU UEFI + QMP assert — FAIL neu khong toi desktop)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ARGS=(--release-tag "${{ steps.findtag.outputs.tag }}" --out-dir boot-evidence)
+          [ -n "${{ github.event.inputs.ready_timeout }}" ] && ARGS+=(--ready-timeout "${{ github.event.inputs.ready_timeout }}")
+          [ -n "${{ github.event.inputs.hard_timeout }}" ] && ARGS+=(--hard-timeout "${{ github.event.inputs.hard_timeout }}")
+          bash scripts/ci-boot-smoke.sh "${ARGS[@]}"
+          # exit != 0 => job FAIL (khong con false-green)
+
+      - name: Tom tat ket qua (in smoke-result.json)
+        if: always()
+        run: |
+          echo "=== smoke-result.json ==="
+          cat boot-evidence/smoke-result.json 2>/dev/null || echo "(chua co smoke-result.json)"
+          echo "=== qemu.stderr (tail) ==="
+          tail -40 boot-evidence/qemu.stderr.log 2>/dev/null || true
+          echo "=== serial (tail) ==="
+          tail -40 boot-evidence/serial.log 2>/dev/null || true
+
+      - name: Upload bang chung boot (NHO — khong dung quota artifact ISO)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: namios-boot-smoke
+          path: |
+            boot-evidence/smoke-result.json
+            boot-evidence/serial.log
+            boot-evidence/beacon.log
+            boot-evidence/qemu.stderr.log
+            boot-evidence/shots/
+          retention-days: 14
+          compression-level: 6
+          if-no-files-found: warn
