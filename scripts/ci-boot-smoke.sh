@@ -86,6 +86,7 @@ OVMF_VARS_TEMPLATE_OVERRIDE=""
 # nguong phan tich anh (Tang C) — deu co the chinh qua env khi can.
 BLACK_MEAN_MAX="${BLACK_MEAN_MAX:-0.015}"   # gray mean [0..1] <= nguong => coi la "man den"
 CHANGE_MIN="${CHANGE_MIN:-0.15}"            # phan pixel doi so voi baseline (boot menu) >= => "da doi"
+ENTER_MAX="${ENTER_MAX:-3}"                  # so lan toi da bam Enter qua menu boot (KHONG bom mu)
 SETTLE_MAX="${SETTLE_MAX:-0.05}"            # diff khung-lien-khung < => man da "lang" (khong con chuyen canh)
 CONSEC_NEEDED="${CONSEC_NEEDED:-2}"         # so lan lien tiep thoa (non-black & moved & settled)
 
@@ -294,6 +295,10 @@ try:
     f.readline()                                   # ack
     if cmd == "screendump":
         req = {"execute": "screendump", "arguments": {"filename": arg}}
+    elif cmd == "sendkey":
+        # Gui MOT phim (mac dinh Enter 'ret') de chon muc mac dinh o menu boot.
+        req = {"execute": "send-key",
+               "arguments": {"keys": [{"type": "qcode", "data": arg or "ret"}]}}
     else:
         req = {"execute": cmd}
     f.write(json.dumps(req) + "\n"); f.flush()
@@ -379,6 +384,7 @@ for _ in $(seq 1 30); do [ -S "${QMP_SOCK}" ] && break; sleep 1; done
 START_TS="$(date +%s)"
 PREV_FRAME=""
 CONSEC=0
+ENTER_SENT=0
 
 while :; do
   NOW="$(date +%s)"; ELAPSED=$((NOW - START_TS))
@@ -424,6 +430,17 @@ while :; do
       fi
       PREV_FRAME="${FRAME}"
     fi
+  fi
+
+  # Qua MENU boot: bam Enter chon muc mac dinh (Live system) de khoi dong THAT.
+  # KHONG "bom Enter mu" nhu iso-shoot cu: chi gui toi da ENTER_MAX lan, va CHI khi
+  # man con KET o menu (da co baseline nhung CHUA doi gi). Khi boot chay (man da doi)
+  # thi dung gui. Phong khi ISO khong tu auto-boot (vd GRUB cho Enter mai) + de test
+  # duoc toi desktop ngay ca tren ban iso-20261217 chua co fix auto-boot.
+  if [ -n "${BASELINE}" ] && frac_lt "${MAX_CHANGE}" "${CHANGE_MIN}" && [ "${ENTER_SENT}" -lt "${ENTER_MAX}" ]; then
+    python3 "${QMP_PY}" "${QMP_SOCK}" sendkey ret >/dev/null 2>&1 || true
+    ENTER_SENT=$((ENTER_SENT + 1))
+    log "menu boot: gui Enter #${ENTER_SENT}/${ENTER_MAX} (chon muc mac dinh de boot)"
   fi
 
   # dieu kien READY
