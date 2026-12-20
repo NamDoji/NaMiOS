@@ -66,4 +66,29 @@ if grep -q "submenu 'Utilities\.\.\.'" "${GRUB_CFG}"; then
     echo "namios-hook 0145: da doi 'Utilities...' -> 'Cong cu...' trong ${GRUB_CFG}"
 fi
 
+# --- AUTO-BOOT: NaMi tu khoi dong muc mac dinh sau 10s --------------------------
+# LOI THAT boot-smoke CI bat duoc (iso-20261217): GRUB dung o menu CHO ENTER MAI
+# (man hinh khong doi suot 480s) -> ai cam USB roi di cho khac thi may "treo" o
+# menu, khong vao desktop. Mot HDH huong nguoi dung phai TU boot sau vai giay
+# (nhu Ubuntu/Windows). Ep timeout=10 + default=0 (muc "Live system" dau tien) +
+# timeout_style=menu (van hien menu + dem nguoc 10s de ai muon chon fail-safe/
+# Cong cu van kip). Ghi de gia tri live-build sinh ra (co the dang la -1 = cho mai).
+# Chi sua file tinh da co; idempotent.
+if grep -qE '^[[:space:]]*set[[:space:]]+timeout=' "${GRUB_CFG}"; then
+    sed -i -E 's/^[[:space:]]*set[[:space:]]+timeout=.*/set timeout=10/' "${GRUB_CFG}"
+else
+    sed -i '1i set timeout=10' "${GRUB_CFG}"
+fi
+if grep -qE '^[[:space:]]*set[[:space:]]+timeout_style=' "${GRUB_CFG}"; then
+    sed -i -E 's/^[[:space:]]*set[[:space:]]+timeout_style=.*/set timeout_style=menu/' "${GRUB_CFG}"
+else
+    sed -i '1i set timeout_style=menu' "${GRUB_CFG}"
+fi
+if grep -qE '^[[:space:]]*set[[:space:]]+default=' "${GRUB_CFG}"; then
+    sed -i -E 's/^[[:space:]]*set[[:space:]]+default=.*/set default=0/' "${GRUB_CFG}"
+else
+    sed -i '1i set default=0' "${GRUB_CFG}"
+fi
+echo "namios-hook 0145: da ep auto-boot (set timeout=10, timeout_style=menu, default=0) trong ${GRUB_CFG} — NaMi tu vao desktop sau 10s. verified_on_host: NO"
+
 exit 0
