@@ -34,4 +34,13 @@
 # phụ thuộc theme này).
 
 [Theme]
-name=NaMiOS-Sen
+# ĐỔI 22/12/2026 (Cuong gửi ảnh desktop iso-20261222): thanh taskbar tông TỐI
+# (NaMiOS-Sen "mực đêm") làm icon khay hệ thống chìm/khó nhìn. Anh muốn thanh
+# tông SÁNG cho rõ icon. Đổi Plasma Style sang "default" (Breeze SÁNG, tự theo
+# color-scheme NaMiOS sáng ở kdeglobals) → panel sáng, icon khay = tối-trên-sáng
+# = rõ. GIỮ NGUYÊN color-scheme ruby (ColorScheme=NaMiOS) + icon NaMiOS-Lotus +
+# hình nền + logo (vẫn chất NaMi). Bonus: bỏ theme Sen cũng GIẢM rủi ro treo
+# đăng nhập software-raster mà comment dưới từng cảnh báo (Breeze là mặc định
+# an toàn). ROLLBACK: name=NaMiOS-Sen để quay lại panel tối. Xác nhận bằng
+# boot-smoke (ảnh desktop sau build).
+name=default
