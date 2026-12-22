@@ -31,9 +31,15 @@ fi
 # develop.kde.org/docs/plasma/scripting/api — API Panel, thuộc tính
 # "alignment"). Không đổi panel.length/panel.height ở đây (giữ nguyên để
 # tránh đụng bố cục icon dock/kickoff/systemtray đã dựng sẵn).
+#
+# CĂN TRÁI (Cuong chốt): vòng boot-test 1 anh dặn "Start về góc trái dưới"
+# (kiểu Windows 10). Trước đây script ép "center" (Win11) — mâu thuẫn với ý
+# anh + với appletsrc (Start=applet 2 đã ở đầu AppletOrder). Đổi về "left" để
+# nút Bắt đầu nằm GÓC TRÁI DƯỚI đúng lời anh; spacer giữa vẫn đẩy khay/đồng hồ
+# sang phải (bố cục Windows). ROLLBACK: đổi "left" -> "center" nếu muốn Win11.
 JS='var all = panels();
 for (var i = 0; i < all.length; i++) {
-  all[i].alignment = "center";
+  all[i].alignment = "left";
 }'
 
 QB=""
